@@ -1,0 +1,1764 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Geist font families */
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* GROK.md: Geist and system monospace only, so the old serif alias is Geist Sans */
+  --font-serif: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, monospace;
+
+  /* ---- Cursor light (GROK.md): the single source of truth. Everything below points at these. ---- */
+  --taste-ground: #f7f7f4;
+  --taste-panel: #f2f1ed;
+  --taste-ink: #26251e;
+  --taste-line: rgba(38, 37, 30, 0.1);
+  --taste-accent: #f54e00;
+  --taste-radius: 4px;
+  --taste-ink-soft: rgba(38, 37, 30, 0.6);
+  --taste-sans: var(--font-geist-sans), 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --taste-mono: ui-monospace, monospace;
+  --taste-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Spec states for the charcoal primary action */
+  --taste-ink-hover: #3c3b34;
+  --taste-ink-active: #4f4e47;
+  --taste-framing: #d9d5cf;
+  /* Secondary text at 64% ink so small text keeps 4.5:1 (the spec's 60% measures 4.0:1 on #f2f1ed) */
+  --taste-ink-text: rgba(38, 37, 30, 0.64);
+  /* Floating surfaces: the spec's window shadow */
+  --taste-float: 0 28px 70px rgba(0, 0, 0, 0.2);
+
+  /* Kin's own names, pointed at the spec */
+  --bg-canvas: var(--taste-ground);
+  --bg-panel: var(--taste-panel);
+  --border-subtle: var(--taste-line);
+  --border-faint: var(--taste-line);
+
+  --text-primary: var(--taste-ink);
+  --text-secondary: var(--taste-ink-text);
+  --text-tertiary: var(--taste-ink-text);
+
+  --accent-green: var(--taste-ink);
+  --accent-green-light: var(--taste-panel);
+  --accent-green-hover: var(--taste-ink-hover);
+
+  /* Primary actions are charcoal pills */
+  --cta: var(--taste-ink);
+  --cta-hover: var(--taste-ink-hover);
+  --cta-active: var(--taste-ink-active);
+  --cta-ink: var(--taste-ground);
+
+  /* Status: the spec has no status colours, so status uses its ink scale (see .kin-status-dot) */
+  --status-idea: var(--taste-framing);
+  --status-drafting: #797970;
+  --status-ready: var(--taste-ink);
+  --status-published: var(--taste-ink);
+
+  --accent-purple: var(--taste-ink);
+  --accent-purple-light: var(--taste-panel);
+
+  --radius-sm: var(--taste-radius);
+  --radius-md: var(--taste-radius);
+  --radius-lg: var(--taste-radius);
+
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: var(--taste-float);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  min-height: 100vh;
+}
+
+a, time {
+  color: inherit;
+  text-decoration: none;
+}
+
+.text-value-primary {
+  color: var(--text-primary) !important;
+}
+
+/* Title styling - Geist Serif */
+.title-serif {
+  font-family: var(--font-serif);
+}
+
+h1, h2, h3,
+.text-title {
+  font-family: var(--font-serif);
+}
+
+/* Panel styling */
+.panel {
+  background: var(--bg-panel);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+}
+
+.panel-group {
+  background: var(--bg-panel);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Typography */
+.text-label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-transform: none;
+}
+
+.text-value {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+.text-secondary {
+  color: var(--text-secondary);
+}
+
+.text-tertiary {
+  color: var(--text-tertiary);
+}
+
+/* Monospace */
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* List row styling */
+.list-row {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  gap: 10px;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+  user-select: none;
+  font-family: var(--font-sans);
+}
+
+.list-row:hover {
+  background: rgba(38, 37, 30, 0.05);
+  border-radius: 6px;
+}
+
+.list-row.selected {
+  background: var(--accent-green-light);
+}
+
+.list-row.selected.first-selected {
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+}
+
+.list-row.selected.last-selected {
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+
+.list-row.selected:not(.first-selected) {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.list-row.selected:not(.last-selected) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.list-row.focused {
+  outline: 2px solid var(--accent-green);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+/* Skill chip */
+.skill-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  background: var(--accent-purple-light);
+  color: var(--accent-purple);
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Keyboard hint pill */
+.kbd-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  background: var(--text-primary);
+  color: var(--taste-ground);
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* Green button */
+.btn-green {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: var(--accent-green);
+  color: white;
+  border: none;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn-green:hover {
+  background: var(--accent-green-hover);
+}
+
+.btn-green:active {
+  transform: scale(0.98);
+}
+
+.btn-green:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Composer input */
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  background: var(--bg-panel);
+  border-radius: 999px;
+  box-shadow: var(--shadow-md);
+}
+
+.composer-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.composer-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.composer-send {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--accent-green);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+  flex-shrink: 0;
+}
+
+.composer-send:hover {
+  background: var(--accent-green-hover);
+}
+
+.composer-send:active {
+  transform: scale(0.95);
+}
+
+/* Skills popover */
+.skills-popover {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  margin-bottom: 8px;
+  background: var(--bg-panel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  z-index: 100;
+}
+
+.skills-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-sans);
+}
+
+.skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+  font-family: var(--font-sans);
+}
+
+.skill-row:hover {
+  background: rgba(38, 37, 30, 0.05);
+}
+
+.skill-row-title {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.skill-row-desc {
+  color: var(--text-secondary);
+  margin-left: 8px;
+}
+
+/* Editor prose - body in Geist Sans, headings in Geist Serif */
+.prose-editor {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+
+.prose-editor p {
+  margin-bottom: 1em;
+}
+
+.prose-editor h1 {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 600;
+  margin-bottom: 0.5em;
+}
+
+.prose-editor h2 {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  margin-bottom: 0.5em;
+}
+
+.prose-editor h3 {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 0.5em;
+}
+
+.prose-editor .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--text-tertiary);
+  pointer-events: none;
+  position: absolute;
+}
+
+/* Safe area for mobile */
+.safe-area-inset-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Hairline divider */
+.divider {
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+/* Animate fade in */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out;
+}
+
+/* Animate slide up (for popovers) */
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-slide-up {
+  animation: slideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Focus ring */
+.focus-ring:focus-visible {
+  outline: 2px solid var(--accent-green);
+  outline-offset: 2px;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(38, 37, 30, 0.2);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(38, 37, 30, 0.32);
+}
+
+/* ==========================================================================
+   Ellis panel (affectUI CommentThread + InlineDiff)
+   One spacing scale: s1 6px, s2 12px, s3 18px, s4 24px. Text inside every
+   surface starts 25px from its outer edge (1px border + 24px), so the panel,
+   the conversation card, the composer and Details share one left edge.
+   ========================================================================== */
+:root {
+  --kin-s1: 8px;
+  --kin-s2: 12px;
+  --kin-s3: 20px;
+  --kin-s4: 24px;
+  --kin-radius: var(--taste-radius);
+  /* Where text starts inside a surface: body inset + card padding (12 + 18) */
+  --kin-inset: calc(var(--kin-s2) + var(--kin-s3));
+  --kin-radius-inner: var(--taste-radius);
+  --kin-soft: var(--taste-ground);
+  --kin-ease: var(--taste-ease);
+}
+
+.kin-aside {
+  padding: var(--kin-s2);
+  gap: var(--kin-s2);
+}
+
+.kin-surface {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--kin-radius);
+}
+
+.kin-ellis {
+  --aui-font: var(--font-sans);
+  --aui-ease: var(--kin-ease);
+  --aui-radius-lg: var(--kin-radius-inner);
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  font-family: var(--font-sans);
+}
+
+.kin-ellis__head {
+  display: flex;
+  align-items: center;
+  gap: var(--kin-s2);
+  flex: none;
+  padding: var(--kin-s2) var(--kin-inset) var(--kin-s2) var(--kin-s2);
+}
+.kin-ellis__count {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.kin-ellis__close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0 calc(var(--kin-s1) * -1) 0 auto;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  transition: background-color 160ms var(--kin-ease);
+}
+.kin-ellis__count + .kin-ellis__close { margin-left: 0; }
+.kin-ellis__close:hover { background: var(--kin-soft); }
+
+/* Segmented control, like Brief / Standard / Detailed on Clusters */
+.kin-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--kin-soft);
+}
+.kin-seg__item {
+  height: 28px;
+  padding: 0 var(--kin-s2);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: background-color 200ms var(--kin-ease), color 200ms var(--kin-ease), box-shadow 200ms var(--kin-ease);
+}
+.kin-seg__item:hover { color: var(--text-primary); }
+.kin-seg__item[aria-selected="true"] {
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  box-shadow: 0 0 0 1px var(--taste-line), 0 1px 2px var(--taste-line);
+}
+
+.kin-ellis__body,
+.kin-ellis__materials {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.kin-ellis__body[hidden],
+.kin-ellis__materials[hidden] { display: none; }
+.kin-ellis__body {
+  gap: var(--kin-s2);
+  padding: 0 var(--kin-s2) var(--kin-s2);
+}
+.kin-ellis__materials { overflow-y: auto; }
+
+.kin-ellis__suggestions {
+  display: grid;
+  gap: var(--kin-s1);
+  flex: none;
+  max-height: 50%;
+  overflow-y: auto;
+}
+.kin-ellis .ui-df {
+  --ui-df-tray: var(--kin-soft);
+  --ui-df-soft: var(--kin-soft);
+  --ui-df-primary: var(--accent-green);
+}
+
+.kin-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kin-s2);
+  padding: var(--kin-s2) var(--kin-s3);
+  border-radius: var(--kin-radius-inner);
+  background: var(--kin-soft);
+}
+.kin-note__text { flex: 1; font-size: 14px; line-height: 21px; color: var(--text-primary); }
+.kin-note__dismiss { flex: none; font-size: 13px; color: var(--text-secondary); }
+.kin-note__dismiss:hover { color: var(--text-primary); }
+
+/* The conversation fills the panel: CommentThread's heading is replaced by the panel head above */
+.kin-ellis__thread {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.kin-ellis .ui-ct {
+  --ui-ct-tray: transparent;
+  --ui-ct-card: var(--kin-soft);
+  --ui-ct-border: transparent;
+  --ui-ct-shadow: none;
+  --ui-ct-text: var(--text-primary);
+  --ui-ct-muted: var(--text-tertiary);
+  --ui-ct-initials: var(--taste-panel);
+  --ui-ct-accent-text: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+}
+.kin-ellis .ui-ct__head { display: none; }
+.kin-ellis .ui-ct__morph {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto !important;
+}
+.kin-ellis .ui-ct__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none !important;
+  gap: var(--kin-s4);
+  padding: var(--kin-s3);
+  /* Messages fade under the edges instead of being cut */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--kin-s3), #000 calc(100% - var(--kin-s2)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--kin-s3), #000 calc(100% - var(--kin-s2)), transparent 100%);
+}
+.kin-ellis .ui-ct__text { margin-top: var(--kin-s1); font-size: 14px; line-height: 22px; }
+.kin-ellis .ui-ct__avatar--initials { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+.kin-ellis .ui-ct__name { font-size: 13.5px; }
+/* Ask docked at the bottom as a pill, like "Ask this cluster" */
+.kin-ellis .ui-ct__composer {
+  flex: none;
+  margin-top: var(--kin-s2);
+  padding: var(--kin-s1) var(--kin-s1) var(--kin-s1) var(--kin-s3);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  box-shadow: 0 1px 2px var(--taste-line);
+  transition: border-color 200ms var(--kin-ease), box-shadow 200ms var(--kin-ease);
+}
+.kin-ellis .ui-ct__composer:focus-within {
+  border-color: var(--taste-framing);
+  box-shadow: 0 0 0 4px var(--taste-line);
+}
+.kin-ellis .ui-ct__send {
+  background: var(--accent-green);
+  box-shadow: none;
+}
+
+/* Empty state, placed over the conversation card */
+.kin-ellis__empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kin-s2);
+  padding: var(--kin-s4);
+  text-align: center;
+  animation: kin-in 420ms var(--kin-ease) both;
+}
+.kin-ellis__empty-mark { display: block; width: 32px; height: 32px; }
+.kin-ellis__empty-mark svg { width: 100%; height: 100%; }
+.kin-ellis__empty-title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--text-primary);
+}
+.kin-ellis__empty-text {
+  max-width: 280px;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+.kin-ellis__starters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--kin-s1);
+  max-width: 320px;
+  margin-top: var(--kin-s1);
+}
+.kin-chip {
+  height: 30px;
+  padding: 0 var(--kin-s2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  font-size: 13px;
+  color: var(--text-primary);
+  transition: background-color 160ms var(--kin-ease), border-color 160ms var(--kin-ease), transform 160ms var(--kin-ease);
+}
+.kin-chip:hover { border-color: var(--taste-framing); }
+.kin-chip:active { transform: scale(0.97); }
+
+/* Details: same surface as the Ellis panel; text on the same 25px edge */
+.kin-details {
+  flex: none;
+  padding: var(--kin-s3) var(--kin-inset) var(--kin-s1);
+}
+.kin-details__title {
+  margin-bottom: var(--kin-s1);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+.kin-details__rows { display: grid; }
+.kin-details__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kin-s2);
+  height: 32px;
+}
+.kin-details__label {
+  display: flex;
+  align-items: center;
+  gap: var(--kin-s2);
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+.kin-details__icon {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+.kin-details__value {
+  font-size: 13.5px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.kin-details__select {
+  appearance: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+.kin-details__delete {
+  display: flex;
+  align-items: center;
+  gap: var(--kin-s2);
+  width: 100%;
+  height: 44px;
+  margin-top: var(--kin-s1);
+  border-top: 1px solid var(--border-faint);
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  transition: color 160ms var(--kin-ease);
+}
+.kin-details__delete:hover { color: #B42318; }
+
+/* Mobile: Materials and Ask docked at the bottom, sheet for Ellis */
+.kin-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  gap: var(--kin-s1);
+  padding: var(--kin-s2) var(--kin-s2) calc(var(--kin-s2) + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg-canvas) 65%, rgba(247, 247, 244, 0));
+}
+.kin-dock__btn,
+.kin-dock__ask {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kin-s1);
+  height: 44px;
+  padding: 0 var(--kin-s3);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  box-shadow: 0 1px 2px var(--taste-line);
+  font-size: 14px;
+}
+.kin-dock__btn { font-weight: 500; color: var(--text-primary); }
+.kin-dock__ask { flex: 1; color: var(--text-secondary); }
+
+.kin-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  height: min(86dvh, 760px);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: var(--kin-radius) var(--kin-radius) 0 0;
+  background: var(--bg-panel);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.2);
+}
+.kin-sheet__handle {
+  flex: none;
+  width: 36px;
+  height: 4px;
+  margin: var(--kin-s1) auto 0;
+  border-radius: 999px;
+  background: var(--border-subtle);
+}
+.kin-sheet .kin-ellis__head { padding-top: var(--kin-s2); }
+.kin-sheet .kin-ellis__body { padding-bottom: var(--kin-s3); }
+
+@keyframes kin-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .kin-ellis__empty { animation: none; }
+  .kin-seg__item, .kin-chip, .kin-ellis .ui-ct__composer { transition: none; }
+}
+
+/* ==========================================================================
+   Materials tab – same scale, surfaces and 31px text edge as the Ellis tab
+   ========================================================================== */
+.kin-materials {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: var(--kin-s2);
+  padding: 0 var(--kin-s2) var(--kin-s2);
+  font-family: var(--font-sans);
+}
+.kin-materials__bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  /* Filter pills start on the 31px text edge (body inset 12 + 18) */
+  padding-left: calc(var(--kin-inset) - var(--kin-s2));
+}
+.kin-materials__card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: var(--kin-radius-inner);
+  background: var(--kin-soft);
+}
+.kin-materials__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  gap: var(--kin-s2);
+  padding: var(--kin-s4);
+  text-align: center;
+}
+.kin-materials__empty-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--bg-panel);
+  color: var(--text-tertiary);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+}
+.kin-materials__empty-title {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--text-primary);
+}
+.kin-materials__empty-text {
+  max-width: 280px;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+.kin-materials__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--kin-s1);
+  margin-top: var(--kin-s1);
+}
+.kin-chip--icon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kin-s1);
+  color: var(--text-primary);
+}
+
+.kin-materials__list {
+  display: grid;
+  gap: var(--kin-s1);
+  margin: 0;
+  padding: var(--kin-s2);
+  list-style: none;
+}
+.kin-materials__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kin-s2);
+  padding: var(--kin-s2);
+  border-radius: var(--kin-s2);
+  transition: background-color 160ms var(--kin-ease);
+}
+.kin-materials__item:hover { background: var(--bg-panel); }
+.kin-materials__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  box-shadow: 0 0 0 1px var(--border-subtle);
+}
+.kin-materials__text { flex: 1; min-width: 0; }
+.kin-materials__name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+}
+.kin-materials__preview {
+  overflow: hidden;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 19px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-secondary);
+}
+.kin-materials__none {
+  padding: var(--kin-s4) var(--kin-s3);
+  font-size: 13.5px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+.kin-materials__dock {
+  display: flex;
+  gap: var(--kin-s1);
+  flex: none;
+  padding-left: calc(var(--kin-inset) - var(--kin-s2));
+}
+
+.kin-materials__form {
+  display: grid;
+  gap: var(--kin-s2);
+  padding: var(--kin-s3);
+}
+.kin-materials__input {
+  width: 100%;
+  padding: var(--kin-s2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--kin-s2);
+  outline: none;
+  background: var(--bg-panel);
+  font: inherit;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--text-primary);
+  transition: border-color 200ms var(--kin-ease), box-shadow 200ms var(--kin-ease);
+}
+.kin-materials__input:focus {
+  border-color: var(--taste-framing);
+  box-shadow: 0 0 0 4px var(--taste-line);
+}
+.kin-materials__textarea { resize: none; }
+.kin-materials__form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--kin-s1);
+}
+.kin-btn-primary {
+  height: 30px;
+  padding: 0 var(--kin-s2);
+  border-radius: 999px;
+  background: var(--accent-green);
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+}
+.kin-btn-primary:disabled { opacity: 0.45; }
+.kin-sheet .kin-materials { padding-bottom: var(--kin-s3); }
+
+/* Desktop composition: the draft sits a fixed 24px from the Ellis panel, and the outer margins match */
+@media (min-width: 1024px) {
+  .kin-editor-main,
+  .kin-editor-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-right: var(--kin-s2);
+  }
+  .kin-editor-head > div,
+  .kin-editor-card {
+    width: 100%;
+    max-width: 760px;
+  }
+}
+
+/* ==========================================================================
+   Dark green CTAs, status dots, and Ellis's living orb
+   ========================================================================== */
+.kin-status-dot {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+/* Send button in Ellis's composer */
+.kin-ellis .ui-ct__send {
+  background: var(--cta);
+  color: #fff !important;
+  transition: background-color 200ms var(--kin-ease), transform 200ms var(--kin-ease), opacity 200ms var(--kin-ease);
+}
+.kin-ellis .ui-ct__send:not(:disabled):hover { background: var(--cta-hover); }
+.kin-ellis .ui-ct__send:not(:disabled):active { background: var(--cta-active); transform: scale(0.94); }
+/* Disabled: empty composer. A quiet grey-green disc with a readable arrow, clearly inactive */
+.kin-ellis .ui-ct__send:disabled {
+  opacity: 1;
+  background: var(--cta-disabled);
+  color: var(--cta-disabled-ink) !important;
+}
+.kin-btn-primary { background: var(--cta); transition: background-color 200ms var(--kin-ease); }
+.kin-btn-primary:not(:disabled):hover { background: var(--cta-hover); }
+.kin-btn-primary:disabled { opacity: 1; background: var(--cta-disabled); color: var(--cta-disabled-ink); }
+
+/* ---- Orb ---- */
+@property --orb-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.kin-orb {
+  --orb-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--orb-size, 100%);
+  height: var(--orb-size, 100%);
+  border-radius: 50%;
+  vertical-align: middle;
+  transition: transform 420ms var(--orb-ease), filter 420ms var(--orb-ease);
+}
+.ui-ct__avatar .kin-orb { width: 100%; height: 100%; }
+.kin-orb__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: visible;
+  transform-origin: 50% 50%;
+  animation: kin-orb-breathe 5.6s var(--orb-ease) infinite;
+}
+/* Gradient drift: a rotated copy of the same gradient fades in and out, so the colours slowly wander */
+.kin-orb__drift {
+  transform-origin: 12px 12px;
+  animation: kin-orb-drift 9s ease-in-out infinite;
+}
+.kin-orb__glow-orbit {
+  transform-origin: 12px 12px;
+  animation: kin-orb-orbit 14s linear infinite;
+}
+.kin-orb__shine { opacity: 0; }
+.kin-orb__ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(47, 107, 255, 0.35);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Thinking: livelier pulse, faster swirl, shimmer sweeping across */
+.kin-orb[data-state="thinking"] .kin-orb__svg { animation: kin-orb-pulse 1.6s var(--orb-ease) infinite; }
+.kin-orb[data-state="thinking"] .kin-orb__drift { animation-duration: 2.8s; }
+.kin-orb[data-state="thinking"] .kin-orb__glow-orbit { animation-duration: 3.2s; }
+.kin-orb[data-state="thinking"] .kin-orb__shine { animation: kin-orb-shimmer 1.8s var(--orb-ease) infinite; }
+.kin-orb[data-state="thinking"] {
+  filter: drop-shadow(0 0 6px rgba(91, 157, 255, 0.35));
+}
+
+/* Reply landed: one soft ripple */
+.kin-orb[data-state="sent"] .kin-orb__ring { animation: kin-orb-ripple 900ms var(--orb-ease) both; }
+.kin-orb[data-state="sent"] .kin-orb__svg { animation: kin-orb-settle 900ms var(--orb-ease) both; }
+
+/* Hover: subtle lift and brighten */
+.kin-orb:hover,
+.ui-ct__avatar:hover .kin-orb {
+  transform: scale(1.08);
+  filter: brightness(1.08) saturate(1.06);
+}
+.kin-orb:hover .kin-orb__glow { opacity: 1; }
+
+.kin-orb[data-paused] *,
+.kin-orb[data-paused] .kin-orb__svg { animation-play-state: paused; }
+
+@keyframes kin-orb-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+@keyframes kin-orb-drift {
+  0%, 100% { opacity: 0; transform: rotate(0deg); }
+  50% { opacity: 0.7; transform: rotate(40deg); }
+}
+@keyframes kin-orb-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes kin-orb-pulse {
+  0%, 100% { transform: scale(0.97); }
+  50% { transform: scale(1.07); }
+}
+@keyframes kin-orb-shimmer {
+  0% { opacity: 0; transform: translateX(0) rotate(18deg); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(42px) rotate(18deg); }
+}
+@keyframes kin-orb-ripple {
+  0% { opacity: 0.8; transform: scale(0.85); }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+@keyframes kin-orb-settle {
+  0% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kin-orb,
+  .kin-orb *,
+  .kin-orb .kin-orb__svg {
+    animation: none !important;
+    transition: none !important;
+  }
+  .kin-orb:hover,
+  .ui-ct__avatar:hover .kin-orb { transform: none; }
+}
+
+/* ==========================================================================
+   Transitions (transitions.dev), kept on the affectUI ease cubic-bezier(0.22, 1, 0.36, 1)
+   ========================================================================== */
+:root {
+  /* 16 Tabs sliding */
+  --tabs-dur: 250ms;
+  --tabs-ease: var(--kin-ease);
+  /* 22 Toast open / close */
+  --toast-open: 350ms;
+  --toast-close: 250ms;
+  --toast-distance: 16px;
+  --toast-blur: 2px;
+  --toast-scale: 0.97;
+  --toast-ease: var(--kin-ease);
+  /* 18 Texts reveal, shortened for chat messages */
+  --stagger-dur: 400ms;
+  --stagger-distance: 8px;
+  --stagger-stagger: 40ms;
+  --stagger-blur: 2px;
+  --stagger-ease: var(--kin-ease);
+  /* 08 Page side-by-side */
+  --page-slide-dur: 250ms;
+  --page-fade-dur: 250ms;
+  --page-slide-distance: 8px;
+  --page-blur: 3px;
+  --page-slide-ease: var(--kin-ease);
+  /* 15 Shimmer text */
+  --shimmer-dur: 1600ms;
+  --shimmer-base: var(--text-secondary);
+  --shimmer-highlight: var(--text-primary);
+  --shimmer-band: 300%;
+}
+
+/* 16 Tabs sliding: the pill carries the selected background, the buttons stay transparent */
+.kin-seg.t-tabs { position: relative; }
+.kin-seg .t-tabs-pill {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: 28px;
+  width: 0;
+  background: var(--bg-panel);
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px var(--taste-line), 0 1px 2px var(--taste-line);
+  transform: translateX(0);
+  transition:
+    transform var(--tabs-dur) var(--tabs-ease),
+    width     var(--tabs-dur) var(--tabs-ease);
+  will-change: transform, width;
+  z-index: 0;
+  pointer-events: none;
+}
+.kin-seg .t-tab {
+  position: relative;
+  z-index: 1;
+  transition: color var(--tabs-dur) var(--tabs-ease);
+}
+.kin-seg .kin-seg__item[aria-selected="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 22 Toast open / close: mobile sheet and the docked Ask pill */
+.kin-sheet.t-toast,
+.kin-dock.t-toast {
+  opacity: 0;
+  transform: translateY(var(--toast-distance)) scale(var(--toast-scale));
+  filter: blur(var(--toast-blur));
+  pointer-events: none;
+  will-change: transform, opacity, filter;
+  transition:
+    opacity var(--toast-close) var(--toast-ease),
+    transform var(--toast-close) var(--toast-ease),
+    filter var(--toast-close) var(--toast-ease);
+}
+.kin-sheet.t-toast { transform-origin: 50% 100%; }
+.kin-dock.t-toast { transform-origin: 50% 100%; }
+.kin-sheet.t-toast.is-open,
+.kin-dock.t-toast.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  filter: blur(0);
+  pointer-events: auto;
+  transition:
+    opacity var(--toast-open) var(--toast-ease),
+    transform var(--toast-open) var(--toast-ease),
+    filter var(--toast-open) var(--toast-ease);
+}
+.kin-sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(38, 37, 30, 0.32);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--toast-close) var(--toast-ease);
+}
+.kin-sheet-scrim.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity var(--toast-open) var(--toast-ease);
+}
+@media (min-width: 1024px) {
+  .kin-sheet-scrim { display: none; }
+}
+
+/* 18 Texts reveal, as a soft fade-and-rise: only messages that arrive after the thread opened */
+.kin-ellis .ui-ct__msg[data-settled] > * { animation: none; }
+.kin-ellis .ui-ct__msg:not([data-settled]) > * {
+  animation: kin-msg-arrive var(--stagger-dur) var(--stagger-ease) both;
+  animation-delay: 0ms;
+}
+.kin-ellis .ui-ct__msg:not([data-settled]) > :nth-child(2) { animation-delay: var(--stagger-stagger); }
+.kin-ellis .ui-ct__msg:not([data-settled]) > :nth-child(3) { animation-delay: calc(var(--stagger-stagger) * 2); }
+@keyframes kin-msg-arrive {
+  from { opacity: 0; transform: translateY(var(--stagger-distance)); filter: blur(var(--stagger-blur)); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+/* 15 Shimmer text on Ellis's thinking line, on the orb's 1.6s thinking pulse */
+.kin-ellis .ui-ct__thinking {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  animation: none;
+  color: var(--shimmer-base);
+}
+.t-shimmer {
+  position: relative;
+  display: inline-block;
+  color: var(--shimmer-base);
+}
+.t-shimmer::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    transparent          0%,
+    transparent         40%,
+    var(--shimmer-highlight) 50%,
+    transparent         60%,
+    transparent        100%
+  );
+  background-size: var(--shimmer-band) 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: t-shimmer var(--shimmer-dur) linear infinite;
+}
+@keyframes t-shimmer {
+  0%   { background-position: 100% 0; }
+  100% { background-position: 0% 0; }
+}
+
+/* 08 Page side-by-side: Drafts (page 1) leaves left, the editor (page 2) leaves right */
+.kin-page { min-height: 100%; }
+.kin-page[data-page="1"] { --kin-page-from-x: calc(var(--page-slide-distance) * -1); }
+.kin-page[data-page="2"] { --kin-page-from-x: var(--page-slide-distance); }
+.kin-page[data-phase="exit"],
+.kin-page[data-phase="enter-start"] {
+  opacity: 0;
+  transform: translateX(var(--kin-page-from-x, 0px));
+  filter: blur(var(--page-blur));
+}
+.kin-page[data-phase="exit"] {
+  transition:
+    opacity   var(--page-fade-dur)  var(--page-slide-ease),
+    transform var(--page-slide-dur) var(--page-slide-ease),
+    filter    var(--page-slide-dur) var(--page-slide-ease);
+  pointer-events: none;
+}
+.kin-page[data-phase="enter"] {
+  opacity: 1;
+  transform: translateX(0);
+  filter: blur(0);
+  transition:
+    opacity   var(--page-fade-dur)  var(--page-slide-ease),
+    transform var(--page-slide-dur) var(--page-slide-ease),
+    filter    var(--page-slide-dur) var(--page-slide-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kin-seg .t-tabs-pill, .kin-seg .t-tab { transition: none !important; }
+  .kin-sheet.t-toast, .kin-dock.t-toast, .kin-sheet-scrim { transition: none !important; }
+  .kin-sheet.t-toast, .kin-dock.t-toast { transform: none !important; filter: none !important; }
+  .kin-ellis .ui-ct__msg > * { animation: none !important; }
+  .t-shimmer::before { animation: none !important; }
+  .kin-page { transition: none !important; transform: none !important; filter: none !important; opacity: 1 !important; }
+}
+
+/* ==========================================================================
+   Cursor light (GROK.md) applied across Kin
+   Tokens are at the top of this file (--taste-*). Specimen classes .hover/.pressed/.focus
+   from the study map to :hover / :active / :focus-visible here.
+   ========================================================================== */
+:root {
+  /* Spec is silent on errors and status, so these are Kin's own picks (AA on both surfaces) */
+  --kin-danger: #b3380a;
+  /* Spec motion: hover takes 150ms; working text shimmers over 1.6s linearly */
+  --kin-hover: 150ms var(--taste-ease);
+  /* transitions.dev motion now rides the spec ease via --kin-ease */
+  --check-y-amount: 6px;
+  --check-blur-from: 3px;
+  --check-rotate-from: 40deg;
+  --check-opacity-dur: 400ms;
+  --check-rotate-dur: 400ms;
+  --check-bob-dur: 400ms;
+  --check-blur-dur: 400ms;
+  --check-path-dur: 400ms;
+  --stream-gap: 60ms;
+  --stream-fade: 350ms;
+  --stream-blur: 1px;
+  --stream-ease: var(--taste-ease);
+  --modal-open-dur: 250ms;
+  --modal-close-dur: 150ms;
+  --modal-scale: 0.96;
+  --modal-scale-close: 0.96;
+  --modal-ease: var(--taste-ease);
+  --subtle-dur: 455ms;
+  --subtle-distance: 0.14em;
+  --subtle-blur: 0.042em;
+  --subtle-ease: var(--taste-ease);
+}
+
+body {
+  background: var(--taste-ground);
+  color: var(--taste-ink);
+  font: 400 16px/1.5 var(--taste-sans);
+  letter-spacing: 0.005em;
+}
+
+/* Focus: 2px accent outline, 4px offset (spec) */
+:focus-visible {
+  outline: 2px solid var(--taste-accent);
+  outline-offset: 4px;
+}
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 2px; }
+button:focus-visible, a:focus-visible, [role="tab"]:focus-visible { outline-offset: 4px; }
+
+/* ---- Type scale ---- */
+.kin-display { font-size: 32px; line-height: 1.15; font-weight: 400; letter-spacing: -0.025em; }   /* h2 in the study */
+.kin-feature { font-size: 22px; line-height: 28.6px; font-weight: 400; letter-spacing: -0.005em; } /* Feature */
+.kin-title {
+  font-family: var(--font-sans);
+  font-size: 26px;
+  line-height: 31.2px;
+  font-weight: 400;
+  letter-spacing: -0.02em;                                                                         /* Display */
+  color: var(--taste-ink);
+  outline: none;
+}
+.kin-title::placeholder, .kin-input::placeholder, .ui-ct__input::placeholder { color: var(--taste-ink-text); opacity: 1; }
+h1, h2, h3, .text-title { font-family: var(--font-sans); font-weight: 400; letter-spacing: -0.01em; }
+.prose-editor { font-size: 16px; line-height: 24px; letter-spacing: 0.005em; }
+.prose-editor h1 { font-family: var(--font-sans); font-size: 26px; line-height: 31.2px; font-weight: 400; letter-spacing: -0.02em; }
+.prose-editor h2 { font-family: var(--font-sans); font-size: 22px; line-height: 28.6px; font-weight: 400; letter-spacing: -0.005em; }
+.prose-editor h3 { font-family: var(--font-sans); font-size: 20px; line-height: 24px; font-weight: 400; letter-spacing: -0.01em; }
+.prose-editor ::selection { background: rgba(245, 78, 0, 0.18); }
+small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: var(--taste-ink-text); }
+
+/* ---- Surfaces: panel #f2f1ed, 1px line, 4px radius, no shadow ---- */
+.panel, .panel-group, .kin-surface {
+  background: var(--taste-panel);
+  border: 1px solid var(--taste-line);
+  border-radius: var(--taste-radius);
+  box-shadow: none;
+}
+
+/* ---- Buttons (spec "Button states"): charcoal pill; hover #3c3b34, pressed #4f4e47, disabled 35% ---- */
+.kin-btn, .btn-green, .kin-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: auto;
+  padding: 9px 16px;
+  border: 1px solid var(--taste-line);
+  border-radius: 200px;
+  background: var(--taste-ink);
+  color: var(--taste-ground);
+  font: 400 14px/1.4 var(--taste-sans);
+  letter-spacing: 0;
+  cursor: pointer;
+  transition: background-color var(--kin-hover);
+}
+.kin-btn:hover, .btn-green:hover, .kin-btn-primary:not(:disabled):hover { background: var(--taste-ink-hover); }
+.kin-btn:active, .btn-green:active, .kin-btn-primary:not(:disabled):active { background: var(--taste-ink-active); transform: none; }
+.kin-btn:disabled, .btn-green:disabled, .kin-btn-primary:disabled { opacity: 0.35; cursor: default; background: var(--taste-ink); color: var(--taste-ground); }
+.kin-btn--secondary, .kin-chip {
+  background: transparent;
+  color: var(--taste-ink);
+}
+.kin-btn--secondary:hover, .kin-chip:hover { background: var(--taste-panel); border-color: var(--taste-line); }
+.kin-btn--secondary:active, .kin-chip:active { background: var(--taste-framing); transform: none; }
+.kin-btn--icon { padding: 8px; }
+.kin-chip {
+  height: auto;
+  padding: 7px 14px;
+  border: 1px solid var(--taste-line);
+  border-radius: 200px;
+  font: 400 13px/1.4 var(--taste-sans);
+  letter-spacing: 0;
+  transition: background-color var(--kin-hover);
+}
+/* On panel surfaces the secondary hover steps to the ground tone so it stays visible */
+.kin-surface .kin-btn--secondary:hover, .kin-surface .kin-chip:hover, .kin-sheet .kin-chip:hover, .kin-sheet .kin-btn--secondary:hover { background: var(--taste-ground); }
+
+/* ---- Fields (spec "Application"): panel fill, 1px line, 4px radius, 12px padding, 16px text ---- */
+.kin-label { display: block; margin-bottom: 8px; font-size: 13px; line-height: 20.15px; letter-spacing: 0; color: var(--taste-ink); }
+.kin-input {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--taste-line);
+  border-radius: var(--taste-radius);
+  background: var(--taste-panel);
+  color: var(--taste-ink);
+  font: 400 16px/1.4 var(--taste-sans);
+  letter-spacing: 0.005em;
+  transition: border-color var(--kin-hover);
+}
+.kin-input:hover { border-color: var(--taste-framing); }
+.kin-input:disabled { opacity: 0.35; }
+.kin-surface .kin-input, .kin-materials__card .kin-input { background: var(--taste-panel); }
+
+/* ---- Text links: accent #f54e00, 150ms opacity ---- */
+.kin-link, .kin-note__dismiss {
+  color: var(--taste-accent);
+  text-decoration: none;
+  transition: opacity var(--kin-hover);
+}
+.kin-link:hover, .kin-note__dismiss:hover { color: var(--taste-accent); opacity: 0.75; }
+.kin-link:active, .kin-note__dismiss:active { opacity: 0.5; }
+
+/* ---- Task row (spec "Task row"), used for confirmations ---- */
+.kin-task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--taste-line);
+  border-radius: 4px;
+  background: var(--taste-ground);
+  font-size: 13px;
+  line-height: 20.15px;
+  letter-spacing: 0;
+  color: var(--taste-ink);
+}
+.kin-task__text p { margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--taste-ink-text); }
+.kin-task small { margin-left: auto; }
+.kin-task .t-success-check { color: var(--taste-ink); }
+.kin-sheet .kin-task, .kin-surface .kin-task { flex: none; }
+
+/* ---- Ellis panel ---- */
+.kin-ellis { font-size: 14px; }
+.kin-ellis .ui-ct {
+  --ui-ct-tray: transparent;
+  --ui-ct-card: var(--taste-ground);
+  --ui-ct-border: var(--taste-line);
+  --ui-ct-shadow: none;
+  --ui-ct-ink: var(--taste-ink);
+  --ui-ct-text: var(--taste-ink);
+  --ui-ct-muted: var(--taste-ink-text);
+  --ui-ct-subtle: var(--taste-ink-text);
+  --ui-ct-accent: var(--taste-ink);
+  --ui-ct-accent-text: var(--taste-ink-text);
+  --ui-ct-ok: var(--taste-ink);
+  --ui-ct-focus: var(--taste-accent);
+  --ui-ct-hover: var(--taste-panel);
+  --ui-ct-row-hover: var(--taste-panel);
+  --ui-ct-initials: var(--taste-panel);
+  --ui-ct-dot: rgba(38, 37, 30, 0.2);
+  --ui-ct-avatar-ring: var(--taste-line);
+  --ui-ct-ease: var(--taste-ease);
+}
+.kin-ellis .ui-ct__card { border: 1px solid var(--taste-line); border-radius: var(--taste-radius); background: var(--taste-ground); }
+.kin-ellis .ui-ct__text { font-size: 14px; line-height: 21px; letter-spacing: 0.01em; }
+.kin-ellis .ui-ct__name { font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.kin-ellis .ui-ct__time, .kin-ellis__count, .ui-ct__count { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: var(--taste-ink-text); }
+.kin-ellis .ui-ct__note { margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--taste-ink-text); }
+.kin-ellis .ui-ct__note::before { content: "—  "; }
+.kin-ellis .ui-ct__avatar--initials { font: 500 11px/1 var(--taste-sans); color: var(--taste-ink-text); }
+
+.kin-ellis .ui-ct__composer {
+  border: 1px solid var(--taste-line);
+  border-radius: var(--taste-radius);
+  background: var(--taste-ground);
+  box-shadow: none;
+  transition: border-color var(--kin-hover);
+}
+.kin-ellis .ui-ct__composer:hover { border-color: var(--taste-framing); }
+.kin-ellis .ui-ct__composer:focus-within { border-color: var(--taste-framing); box-shadow: none; outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+.kin-ellis .ui-ct__input { font-size: 14px; letter-spacing: 0.005em; outline: none; }
+.kin-ellis .ui-ct__send {
+  background: var(--taste-ink);
+  color: var(--taste-ground) !important;
+  border-radius: 200px;
+  transition: background-color var(--kin-hover), opacity var(--kin-hover);
+}
+.kin-ellis .ui-ct__send:not(:disabled):hover { background: var(--taste-ink-hover); }
+.kin-ellis .ui-ct__send:not(:disabled):active { background: var(--taste-ink-active); transform: none; }
+.kin-ellis .ui-ct__send:disabled { opacity: 0.35; background: var(--taste-ink); color: var(--taste-ground) !important; }
+
+.kin-ellis .ui-df {
+  --ui-df-ink: var(--taste-ink);
+  --ui-df-text: var(--taste-ink);
+  --ui-df-muted: var(--taste-ink-text);
+  --ui-df-tray: var(--taste-ground);
+  --ui-df-line: var(--taste-line);
+  --ui-df-bg: var(--taste-ground);
+  --ui-df-soft: var(--taste-panel);
+  --ui-df-add: rgba(38, 37, 30, 0.08);
+  --ui-df-add-strong: rgba(38, 37, 30, 0.16);
+  --ui-df-add-ink: var(--taste-ink);
+  --ui-df-del: transparent;
+  --ui-df-del-strong: rgba(38, 37, 30, 0.08);
+  --ui-df-del-ink: var(--taste-ink-text);
+  --ui-df-strike: var(--taste-ink-text);
+  --ui-df-ok: var(--taste-ink);
+  --ui-df-pop: var(--taste-ink);
+  --ui-df-pop-ink: var(--taste-ground);
+  --ui-df-pop-soft: rgba(247, 247, 244, 0.14);
+  --ui-df-pop-kbd: rgba(247, 247, 244, 0.6);
+  --ui-df-primary: var(--taste-ink);
+  --ui-df-primary-ink: var(--taste-ground);
+  --ui-df-focus: var(--taste-accent);
+  --ui-df-shadow: none;
+  --ui-df-ease: var(--taste-ease);
+  --aui-radius-lg: var(--taste-radius);
+}
+.kin-note { border: 1px solid var(--taste-line); border-radius: var(--taste-radius); background: var(--taste-ground); }
+
+/* Starter prompts and quiet controls */
+.kin-ellis__empty-title, .kin-materials__empty-title { font-family: var(--font-sans); font-size: 20px; line-height: 24px; font-weight: 400; letter-spacing: -0.01em; }
+.kin-ellis__empty-text, .kin-materials__empty-text { font-size: 14px; line-height: 21px; letter-spacing: 0.01em; }
+.kin-ellis__close { border-radius: 200px; transition: background-color var(--kin-hover); }
+.kin-ellis__close:hover { background: var(--taste-ground); }
+
+/* Segmented control and its sliding pill */
+.kin-seg { background: var(--taste-ground); border: 1px solid var(--taste-line); border-radius: 200px; }
+.kin-seg__item { font: 400 13px/20.15px var(--taste-sans); letter-spacing: 0; color: var(--taste-ink-text); transition: color var(--kin-hover); }
+.kin-seg__item:hover { color: var(--taste-ink); }
+.kin-seg .kin-seg__item[aria-selected="true"] { color: var(--taste-ink); font-weight: 500; }
+.kin-seg .t-tabs-pill { background: var(--taste-panel); box-shadow: inset 0 0 0 1px var(--taste-line); top: 3px; height: 28px; }
+.kin-seg.t-tabs { padding: 3px; }
+
+/* Details */
+.kin-details__title { font: 400 13px/20.15px var(--taste-sans); letter-spacing: 0; color: var(--taste-ink-text); }
+.kin-details__label { font-size: 13px; line-height: 20.15px; letter-spacing: 0; }
+.kin-details__value { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: var(--taste-ink); }
+.kin-details__select { font: 13px/20.15px var(--taste-sans); letter-spacing: 0; }
+.kin-details__delete { font-size: 13px; letter-spacing: 0; border-top: 1px solid var(--taste-line); transition: color var(--kin-hover); }
+.kin-details__delete:hover { color: var(--kin-danger); }
+.kin-details__icon { color: var(--taste-ink-text); }
+.kin-details__rows { border-block: 0; }
+
+/* Status dots: the spec has no status colours, so status is shown in its ink scale */
+.kin-status-dot { width: 10px; height: 10px; box-shadow: none; background: var(--status-ready); }
+.kin-status-dot[data-status="idea"] { background: transparent; box-shadow: inset 0 0 0 1.5px #797970; }
+.kin-status-dot[data-status="drafting"] { background: linear-gradient(90deg, #797970 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px #797970; }
+.kin-status-dot[data-status="ready"] { background: var(--taste-ink); }
+.kin-status-dot[data-status="published"] { background: var(--taste-ink); box-shadow: 0 0 0 2px var(--taste-panel), 0 0 0 3px var(--taste-ink); }
+
+/* Materials: items as task rows, fields per the application card */
+.kin-materials__card { background: var(--taste-ground); border: 1px solid var(--taste-line); border-radius: var(--taste-radius); }
+.kin-materials__item {
+  padding: 14px;
+  border: 1px solid var(--taste-line);
+  border-radius: var(--taste-radius);
+  background: var(--taste-panel);
+  transition: border-color var(--kin-hover);
+}
+.kin-materials__item:hover { background: var(--taste-panel); border-color: var(--taste-framing); }
+.kin-materials__icon { border-radius: var(--taste-radius); background: var(--taste-ground); box-shadow: inset 0 0 0 1px var(--taste-line); }
+.kin-materials__name { font-size: 13px; line-height: 20.15px; letter-spacing: 0; }
+.kin-materials__preview { font-size: 12px; line-height: 1.4; letter-spacing: 0; }
+.kin-materials__empty-mark { background: var(--taste-panel); box-shadow: inset 0 0 0 1px var(--taste-line); }
+.kin-materials__form { gap: 0; }
+.kin-materials__form .kin-input { margin-bottom: 16px; }
+.kin-materials__form .kin-label { margin-top: 0; }
+.kin-materials__form-actions { gap: 12px; }
+
+/* Mobile dock and sheet */
+.kin-dock__btn, .kin-dock__ask {
+  height: auto;
+  padding: 9px 16px;
+  border: 1px solid var(--taste-line);
+  border-radius: 200px;
+  box-shadow: none;
+  font: 400 14px/1.4 var(--taste-sans);
+  letter-spacing: 0;
+  transition: background-color var(--kin-hover);
+}
+.kin-dock__btn { background: var(--taste-ground); color: var(--taste-ink); font-weight: 400; }
+.kin-dock__btn:hover { background: var(--taste-panel); }
+.kin-dock__ask { background: var(--taste-ink); color: var(--taste-ground); justify-content: center; }
+.kin-dock__ask:hover { background: var(--taste-ink-hover); }
+.kin-dock__ask:active { background: var(--taste-ink-active); }
+.kin-sheet { background: var(--taste-panel); border: 1px solid var(--taste-line); border-bottom: 0; border-radius: 8px 8px 0 0; box-shadow: var(--taste-float); }
+.kin-sheet__handle { background: var(--taste-framing); }
+.kin-sheet-scrim { background: rgba(38, 37, 30, 0.32); }
+
+/* Shimmer on Ellis's working line: the spec's "Motion" gradient, 1.6s linear, static label under reduced motion */
+.kin-ellis .ui-ct__thinking { font-size: 13px; letter-spacing: 0; }
+.kin-ellis .t-shimmer {
+  color: transparent;
+  background: linear-gradient(90deg, #00000061 0%, #00000061 30%, #26251eea 55%, #00000061 75%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: kin-shimmer 1.6s linear infinite;
+}
+.kin-ellis .t-shimmer::before { display: none; }
+@keyframes kin-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Streaming text (30): new words resolve through a small blur */
+.t-stream-w { animation: t-stream-in var(--stream-fade) var(--stream-ease) both; }
+@keyframes t-stream-in { from { opacity: 0; filter: blur(var(--stream-blur)); } to { opacity: 1; filter: blur(0); } }
+
+/* Number subtle change (36) */
+.t-subtle-number { display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; }
+.t-subtle-slot { position: relative; display: inline-block; }
+.t-subtle-new { display: inline-block; }
+.t-subtle-old { position: absolute; inset: 0; text-align: center; pointer-events: none; }
+.t-subtle-number.is-animating .t-subtle-new { animation: t-subtle-in var(--subtle-dur) var(--subtle-ease) both; }
+.t-subtle-number.is-animating .t-subtle-old { animation: t-subtle-out var(--subtle-dur) var(--subtle-ease) both; }
+@keyframes t-subtle-in { from { transform: translateY(calc(var(--subtle-distance) * var(--subtle-dir, 1))); opacity: 0; filter: blur(var(--subtle-blur)); } }
+@keyframes t-subtle-out { to { transform: translateY(calc(var(--subtle-distance) * var(--subtle-dir, 1) * -1)); opacity: 0; filter: blur(var(--subtle-blur)); } }
+
+/* Success check (10) */
+.t-success-check { display: inline-block; transform-origin: center; opacity: 0; will-change: transform, opacity, filter; }
+.t-success-check svg { display: block; overflow: visible; }
+.t-success-check svg path { stroke-dasharray: 12; stroke-dashoffset: 12; }
+.t-success-check[data-state="in"] {
+  animation:
+    t-check-fade var(--check-opacity-dur) var(--taste-ease) forwards,
+    t-check-rotate var(--check-rotate-dur) var(--taste-ease) forwards,
+    t-check-blur var(--check-blur-dur) var(--taste-ease) forwards,
+    t-check-bob var(--check-bob-dur) cubic-bezier(0.34, 1.35, 0.64, 1) forwards;
+}
+.t-success-check[data-state="in"] svg path { animation: t-check-draw var(--check-path-dur) var(--taste-ease) 80ms forwards; }
+@keyframes t-check-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes t-check-rotate { from { transform: rotate(var(--check-rotate-from)); } to { transform: rotate(0deg); } }
+@keyframes t-check-blur { from { filter: blur(var(--check-blur-from)); } to { filter: blur(0); } }
+@keyframes t-check-bob { from { translate: 0 var(--check-y-amount); } to { translate: 0 0; } }
+@keyframes t-check-draw { to { stroke-dashoffset: 0; } }
+
+/* Modal open / close (06) on the spec's application card */
+.kin-dialog { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; }
+.kin-dialog__scrim { position: absolute; inset: 0; background: rgba(38, 37, 30, 0.32); opacity: 0; transition: opacity var(--modal-close-dur) var(--modal-ease); }
+.kin-dialog.is-open .kin-dialog__scrim { opacity: 1; transition: opacity var(--modal-open-dur) var(--modal-ease); }
+.kin-dialog__panel {
+  position: relative;
+  width: min(100%, 420px);
+  padding: 32px;
+  border: 1px solid var(--taste-line);
+  border-radius: 8px;
+  background: var(--taste-panel);
+  box-shadow: var(--taste-float);
+}
+.kin-dialog__title { font-size: 20px; line-height: 1.2; font-weight: 400; letter-spacing: -0.01em; color: var(--taste-ink); }
+.kin-dialog__body { margin: 12px 0 24px; font-size: 14px; line-height: 21px; letter-spacing: 0.01em; color: var(--taste-ink-text); }
+.kin-dialog__actions { display: flex; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+.t-modal { transform-origin: center; transform: scale(var(--modal-scale)); opacity: 0; pointer-events: none; transition: transform var(--modal-open-dur) var(--modal-ease), opacity var(--modal-open-dur) var(--modal-ease); will-change: transform, opacity; }
+.t-modal.is-open { transform: scale(1); opacity: 1; pointer-events: auto; }
+.t-modal.is-closing { transform: scale(var(--modal-scale-close)); opacity: 0; pointer-events: none; transition: transform var(--modal-close-dur) var(--modal-ease), opacity var(--modal-close-dur) var(--modal-ease); }
+
+/* Orb: charcoal, highlight only; keeps its idle, thinking, sent and hover behaviour */
+.kin-orb__ring { border: 1.5px solid rgba(38, 37, 30, 0.3); }
+.kin-orb[data-state="thinking"] { filter: none; }
+.kin-orb:hover, .ui-ct__avatar:hover .kin-orb { filter: none; }
+
+/* Drafts list: hover is a quiet tint; scrollbars in ink */
+.list-row:hover { background: rgba(38, 37, 30, 0.05); }
+
+@media (prefers-reduced-motion: reduce) {
+  .kin-btn, .btn-green, .kin-chip, .kin-input, .kin-link, .kin-seg__item, .kin-ellis__close, .kin-ellis .ui-ct__send,
+  .kin-ellis .ui-ct__composer, .kin-materials__item, .kin-dock__btn, .kin-dock__ask { transition: none; }
+  .t-stream-w, .t-subtle-number .t-subtle-new, .t-success-check, .t-success-check svg path { animation: none !important; }
+  .t-success-check { opacity: 1; }
+  .t-success-check svg path { stroke-dashoffset: 0; }
+  .t-subtle-number .t-subtle-old { display: none; }
+  .t-modal, .kin-dialog__scrim { transition: none !important; }
+  .kin-ellis .t-shimmer { animation: none; background: none; color: var(--taste-ink); -webkit-text-fill-color: currentColor; }
+}
+textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizing: content; min-height: 31.2px; }
+/* The writing surface shows a caret, so it skips the ring that fields get */
+.prose-editor :focus-visible, .ProseMirror:focus-visible, [contenteditable="true"]:focus-visible { outline: none; }
+
+/* ==========================================================================
+   Desktop layout tweaks (Ini, 11 Dec 2026): writing card full height, 8px corners
+   ========================================================================== */
+.kin-editor-card > .panel,
+.kin-aside > .kin-surface,
+.kin-details {
+  border-radius: 8px;
+}
+@media (min-width: 1024px) {
+  /* Bottom inset matches the right column's 12px padding, so the edges line up at 12px from the viewport */
+  .kin-editor-main.kin-editor-main { padding-bottom: var(--kin-s2); }
+  .kin-editor-card {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto; /* fills the column on short drafts, grows with the text on long ones */
+  }
+  .kin-editor-card > .panel { flex: 1 1 auto; }
+}

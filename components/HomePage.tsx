@@ -1,0 +1,303 @@
+'use client';
+
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
+import { slideNavigate } from '@/components/PageSlide';
+import Link from 'next/link';
+import { 
+  FileText, Plus, Settings, LogOut, Search, ChevronRight 
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+interface Article {
+  id: string;
+  title: string;
+  content: string;
+  status: string;
+  wordCount: number;
+  aiSummary: string | null;
+  updatedAt: Date;
+}
+
+interface HomePageProps {
+  articles: Article[];
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  idea: 'Idea',
+  drafting: 'Drafting',
+  ready: 'Ready',
+  published: 'Published',
+};
+
+export function HomePage({ articles }: HomePageProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [search, setSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [focusedIndex, setFocusedIndex] = useState<number>(-1);
+  const [showKeyHint, setShowKeyHint] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+  const lastSelectedIndex = useRef<number>(-1);
+
+  const filtered = articles.filter(a => 
+    !search || a.title.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.push('/login');
+    router.refresh();
+  };
+
+  const handleRowClick = useCallback((index: number, e: React.MouseEvent) => {
+    const article = filtered[index];
+    if (!article) return;
+
+    if (e.metaKey || e.ctrlKey) {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        if (next.has(article.id)) {
+          next.delete(article.id);
+        } else {
+          next.add(article.id);
+        }
+        return next;
+      });
+      lastSelectedIndex.current = index;
+    } else if (e.shiftKey && lastSelectedIndex.current >= 0) {
+      const start = Math.min(lastSelectedIndex.current, index);
+      const end = Math.max(lastSelectedIndex.current, index);
+      const idsToSelect = filtered.slice(start, end + 1).map(a => a.id);
+      setSelectedIds(new Set(idsToSelect));
+    } else {
+      if (selectedIds.size > 0) {
+        setSelectedIds(new Set());
+      } else {
+        void slideNavigate(router, `/editor/${article.id}`, pathname);
+      }
+    }
+    setFocusedIndex(index);
+    setShowKeyHint(true);
+    setTimeout(() => setShowKeyHint(false), 2000);
+  }, [filtered, selectedIds, router]);
+
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      setSelectedIds(new Set());
+      setFocusedIndex(-1);
+      return;
+    }
+
+    if (e.key === 'Enter' && focusedIndex >= 0 && selectedIds.size === 0) {
+      const article = filtered[focusedIndex];
+      if (article) {
+        void slideNavigate(router, `/editor/${article.id}`, pathname);
+      }
+      return;
+    }
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const nextIndex = Math.min(focusedIndex + 1, filtered.length - 1);
+      setFocusedIndex(nextIndex);
+      
+      if (e.shiftKey) {
+        const article = filtered[nextIndex];
+        if (article) {
+          setSelectedIds(prev => new Set([...prev, article.id]));
+        }
+      }
+    }
+
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prevIndex = Math.max(focusedIndex - 1, 0);
+      setFocusedIndex(prevIndex);
+      
+      if (e.shiftKey) {
+        const article = filtered[prevIndex];
+        if (article) {
+          setSelectedIds(prev => new Set([...prev, article.id]));
+        }
+      }
+    }
+  }, [focusedIndex, filtered, selectedIds, router]);
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleKeyDown]);
+
+  const getSelectionPosition = (index: number, articleId: string) => {
+    if (!selectedIds.has(articleId)) return { isFirst: false, isLast: false };
+    
+    const selectedIndices = filtered
+      .map((a, i) => selectedIds.has(a.id) ? i : -1)
+      .filter(i => i >= 0);
+    
+    const isFirst = !selectedIndices.includes(index - 1);
+    const isLast = !selectedIndices.includes(index + 1);
+    
+    return { isFirst, isLast };
+  };
+
+  const handleNewDraft = async () => {
+    try {
+      const response = await fetch('/api/articles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: 'Untitled',
+          content: '',
+          status: 'idea',
+        }),
+      });
+      if (response.ok) {
+        const article = await response.json();
+        void slideNavigate(router, `/editor/${article.id}`, pathname);
+      }
+    } catch (error) {
+      console.error('Failed to create draft:', error);
+    }
+  };
+
+  return (
+    <div className="min-h-screen" style={{ background: 'var(--bg-canvas)' }}>
+      {/* Top bar */}
+      <header className="sticky top-0 z-40 px-4 py-3">
+        <div className="max-w-3xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm">
+            <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>Kin</span>
+            <ChevronRight className="w-4 h-4" style={{ color: 'var(--text-tertiary)' }} />
+            <span style={{ color: 'var(--text-primary)' }}>Drafts</span>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            <Link href="/settings">
+              <button className="p-2 rounded-lg hover:bg-black/5 transition-colors">
+                <Settings className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
+              </button>
+            </Link>
+            <button onClick={handleLogout} className="p-2 rounded-lg hover:bg-black/5 transition-colors">
+              <LogOut className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 pb-32">
+        {/* Search and actions */}
+        <div className="flex items-center gap-3 mb-4">
+          <div className="flex-1 relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-tertiary)' }} />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search drafts..."
+              className="kin-input w-full"
+              style={{ paddingLeft: 36 }}
+            />
+          </div>
+          <button onClick={handleNewDraft} className="kin-btn">
+            <Plus className="w-4 h-4" />
+            New draft
+          </button>
+        </div>
+
+        {/* Document list */}
+        {filtered.length === 0 ? (
+          <EmptyState onCreateNew={handleNewDraft} />
+        ) : (
+          <div ref={listRef} className="panel p-2">
+            {filtered.map((article, index) => {
+              const isSelected = selectedIds.has(article.id);
+              const isFocused = focusedIndex === index;
+              
+              return (
+                <div
+                  key={article.id}
+                  onClick={(e) => handleRowClick(index, e)}
+                  className={`flex items-center gap-3 cursor-pointer select-none ${!isSelected ? 'hover:bg-black/[0.03]' : ''}`}
+                  style={{
+                    height: '40px',
+                    padding: '0 12px',
+                    background: isSelected ? 'var(--taste-panel)' : undefined,
+                    boxShadow: isSelected ? 'inset 0 0 0 1px var(--taste-line)' : undefined,
+                    borderTopLeftRadius: isSelected ? (getSelectionPosition(index, article.id).isFirst ? '8px' : '0') : '8px',
+                    borderTopRightRadius: isSelected ? (getSelectionPosition(index, article.id).isFirst ? '8px' : '0') : '8px',
+                    borderBottomLeftRadius: isSelected ? (getSelectionPosition(index, article.id).isLast ? '8px' : '0') : '8px',
+                    borderBottomRightRadius: isSelected ? (getSelectionPosition(index, article.id).isLast ? '8px' : '0') : '8px',
+                    outline: isFocused && !isSelected ? '2px solid var(--taste-accent)' : undefined,
+                    outlineOffset: isFocused && !isSelected ? '-2px' : undefined,
+                  }}
+                >
+                  <div className="flex-1 min-w-0 flex items-center gap-3">
+                    <span 
+                      className="font-medium truncate" 
+                      style={{ color: 'var(--text-primary)', fontSize: '14px' }}
+                    >
+                      {article.title || 'Untitled'}
+                    </span>
+                    <span 
+                      className="text-xs flex-shrink-0"
+                      style={{ color: 'var(--text-tertiary)' }}
+                    >
+                      {STATUS_LABELS[article.status] || article.status}
+                    </span>
+                  </div>
+                  <span 
+                    className="text-xs flex-shrink-0"
+                    style={{ color: 'var(--text-tertiary)' }}
+                  >
+                    {article.wordCount > 0 ? `${article.wordCount} words` : ''}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
+      {/* Keyboard hint */}
+      <AnimatePresence>
+        {showKeyHint && selectedIds.size > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2"
+          >
+            <span className="kbd-hint">esc</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function EmptyState({ onCreateNew }: { onCreateNew: () => void }) {
+  return (
+    <div className="panel flex flex-col items-center justify-center py-20 px-8 text-center">
+      <div 
+        className="w-12 h-12 rounded-xl flex items-center justify-center mb-4" 
+        style={{ background: 'var(--bg-canvas)' }}
+      >
+        <FileText className="w-6 h-6" style={{ color: 'var(--text-tertiary)' }} />
+      </div>
+      <h3 
+        className="kin-feature mb-2" 
+        style={{ color: 'var(--text-primary)' }}
+      >
+        No drafts yet
+      </h3>
+      <p className="mb-6 max-w-xs" style={{ color: 'var(--text-secondary)' }}>
+        Start a draft, or ask Ellis to help you find the idea first.
+      </p>
+      <button onClick={onCreateNew} className="kin-btn">
+        Start writing
+      </button>
+    </div>
+  );
+}
