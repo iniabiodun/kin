@@ -8,19 +8,15 @@ import {
   FileText, Plus, Settings, LogOut, Search, ChevronRight 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-
-interface Article {
-  id: string;
-  title: string;
-  content: string;
-  status: string;
-  wordCount: number;
-  aiSummary: string | null;
-  updatedAt: Date;
-}
+import { 
+  getConfig, 
+  clearConfig, 
+  createDraft, 
+  type Draft 
+} from '@/lib/github-store';
 
 interface HomePageProps {
-  articles: Article[];
+  articles: Draft[];
 }
 
 const STATUS_LABELS: Record<string, string> = {
@@ -30,13 +26,15 @@ const STATUS_LABELS: Record<string, string> = {
   published: 'Published',
 };
 
-export function HomePage({ articles }: HomePageProps) {
+export function HomePage({ articles: initialArticles }: HomePageProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const [articles, setArticles] = useState(initialArticles);
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [showKeyHint, setShowKeyHint] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const lastSelectedIndex = useRef<number>(-1);
 
@@ -44,10 +42,9 @@ export function HomePage({ articles }: HomePageProps) {
     !search || a.title.toLowerCase().includes(search.toLowerCase())
   );
 
-  const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+  const handleLogout = () => {
+    clearConfig();
     router.push('/login');
-    router.refresh();
   };
 
   const handleRowClick = useCallback((index: number, e: React.MouseEvent) => {
@@ -74,13 +71,13 @@ export function HomePage({ articles }: HomePageProps) {
       if (selectedIds.size > 0) {
         setSelectedIds(new Set());
       } else {
-        void slideNavigate(router, `/editor/${article.id}`, pathname);
+        void slideNavigate(router, `/editor?id=${article.id}`, pathname);
       }
     }
     setFocusedIndex(index);
     setShowKeyHint(true);
     setTimeout(() => setShowKeyHint(false), 2000);
-  }, [filtered, selectedIds, router]);
+  }, [filtered, selectedIds, router, pathname]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -92,7 +89,7 @@ export function HomePage({ articles }: HomePageProps) {
     if (e.key === 'Enter' && focusedIndex >= 0 && selectedIds.size === 0) {
       const article = filtered[focusedIndex];
       if (article) {
-        void slideNavigate(router, `/editor/${article.id}`, pathname);
+        void slideNavigate(router, `/editor?id=${article.id}`, pathname);
       }
       return;
     }
@@ -122,7 +119,7 @@ export function HomePage({ articles }: HomePageProps) {
         }
       }
     }
-  }, [focusedIndex, filtered, selectedIds, router]);
+  }, [focusedIndex, filtered, selectedIds, router, pathname]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -143,28 +140,29 @@ export function HomePage({ articles }: HomePageProps) {
   };
 
   const handleNewDraft = async () => {
+    const config = getConfig();
+    if (!config || isCreating) return;
+
+    setIsCreating(true);
     try {
-      const response = await fetch('/api/articles', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: 'Untitled',
-          content: '',
-          status: 'idea',
-        }),
+      const draft = await createDraft(config, {
+        title: 'Untitled',
+        content: '',
+        status: 'idea',
       });
-      if (response.ok) {
-        const article = await response.json();
-        void slideNavigate(router, `/editor/${article.id}`, pathname);
+      
+      if (draft) {
+        void slideNavigate(router, `/editor?id=${draft.id}`, pathname);
       }
     } catch (error) {
       console.error('Failed to create draft:', error);
+    } finally {
+      setIsCreating(false);
     }
   };
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--bg-canvas)' }}>
-      {/* Top bar */}
       <header className="sticky top-0 z-40 px-4 py-3">
         <div className="max-w-3xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm">
@@ -187,7 +185,6 @@ export function HomePage({ articles }: HomePageProps) {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 pb-32">
-        {/* Search and actions */}
         <div className="flex items-center gap-3 mb-4">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: 'var(--text-tertiary)' }} />
@@ -200,15 +197,14 @@ export function HomePage({ articles }: HomePageProps) {
               style={{ paddingLeft: 36 }}
             />
           </div>
-          <button onClick={handleNewDraft} className="kin-btn">
+          <button onClick={handleNewDraft} disabled={isCreating} className="kin-btn">
             <Plus className="w-4 h-4" />
-            New draft
+            {isCreating ? 'Creating...' : 'New draft'}
           </button>
         </div>
 
-        {/* Document list */}
         {filtered.length === 0 ? (
-          <EmptyState onCreateNew={handleNewDraft} />
+          <EmptyState onCreateNew={handleNewDraft} isCreating={isCreating} hasSearch={!!search} />
         ) : (
           <div ref={listRef} className="panel p-2">
             {filtered.map((article, index) => {
@@ -260,7 +256,6 @@ export function HomePage({ articles }: HomePageProps) {
         )}
       </main>
 
-      {/* Keyboard hint */}
       <AnimatePresence>
         {showKeyHint && selectedIds.size > 0 && (
           <motion.div
@@ -277,7 +272,7 @@ export function HomePage({ articles }: HomePageProps) {
   );
 }
 
-function EmptyState({ onCreateNew }: { onCreateNew: () => void }) {
+function EmptyState({ onCreateNew, isCreating, hasSearch }: { onCreateNew: () => void; isCreating: boolean; hasSearch: boolean }) {
   return (
     <div className="panel flex flex-col items-center justify-center py-20 px-8 text-center">
       <div 
@@ -290,14 +285,18 @@ function EmptyState({ onCreateNew }: { onCreateNew: () => void }) {
         className="kin-feature mb-2" 
         style={{ color: 'var(--text-primary)' }}
       >
-        No drafts yet
+        {hasSearch ? 'No matches' : 'No drafts yet'}
       </h3>
       <p className="mb-6 max-w-xs" style={{ color: 'var(--text-secondary)' }}>
-        Start a draft, or ask Ellis to help you find the idea first.
+        {hasSearch 
+          ? 'Try a different search term.' 
+          : 'Start a draft, or ask Ellis to help you find the idea first.'}
       </p>
-      <button onClick={onCreateNew} className="kin-btn">
-        Start writing
-      </button>
+      {!hasSearch && (
+        <button onClick={onCreateNew} disabled={isCreating} className="kin-btn">
+          {isCreating ? 'Creating...' : 'Start writing'}
+        </button>
+      )}
     </div>
   );
 }

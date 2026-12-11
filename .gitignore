@@ -7,6 +7,9 @@ node_modules/
 .next/
 out/
 
+# Static export (deployed to GitHub Pages)
+# out/ is intentionally gitignored - it's built by CI
+
 # Production
 build/
 dist/

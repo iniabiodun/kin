@@ -7,16 +7,29 @@ import Link from 'next/link';
 import { 
   ChevronRight, Sparkles, Paperclip, Clock, Trash2, Calendar, Hash
 } from 'lucide-react';
-import { Article, BrainstormMessage, Suggestion, Material } from '@prisma/client';
 import { motion, useSpring } from 'framer-motion';
 import { Editor } from './Editor';
 import { EllisSidebar, type EllisResult } from './EllisSidebar';
 import { MaterialsPanel } from './MaterialsPanel';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SubtleNumber } from '@/components/ui/SubtleNumber';
+import {
+  getConfig,
+  updateDraft,
+  deleteDraft,
+  getEllisData,
+  saveEllisData,
+  addBrainstormMessage,
+  updateSuggestionStatus,
+  type Draft,
+  type BrainstormMessage,
+  type Suggestion,
+  type Material,
+} from '@/lib/github-store';
+import { streamEllis, cues } from '@/lib/browser-llm';
 
 interface EditorViewProps {
-  article: Article & {
+  article: Draft & {
     brainstormMessages: BrainstormMessage[];
     suggestions: Suggestion[];
     materials: Material[];
@@ -67,11 +80,12 @@ export function EditorView({ article }: EditorViewProps) {
   const [status, setStatus] = useState(article.status);
   const [messages, setMessages] = useState(article.brainstormMessages);
   const [suggestions, setSuggestions] = useState(article.suggestions);
+  const [materials, setMaterials] = useState(article.materials);
   const [isSaving, setIsSaving] = useState(false);
   const [rightPanel, setRightPanel] = useState<'ellis' | 'materials'>('ellis');
   const [showMobilePanel, setShowMobilePanel] = useState(false);
-  // Sheet rise: mount closed, then open on the next frame so the toast transition plays
   const [sheetShown, setSheetShown] = useState(false);
+  
   useEffect(() => {
     if (!showMobilePanel) {
       setSheetShown(false);
@@ -86,18 +100,16 @@ export function EditorView({ article }: EditorViewProps) {
       cancelAnimationFrame(raf2);
     };
   }, [showMobilePanel]);
+  
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const reducedMotion = useReducedMotion();
 
-  // Resizable sidebar state
   const [targetWidth, setTargetWidth] = useState(SIDEBAR_DEFAULT_LG);
   const [isResizing, setIsResizing] = useState(false);
   const [isHoveringHandle, setIsHoveringHandle] = useState(false);
   const [handleScale, setHandleScale] = useState(1);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
 
-  // Desktop balance: keep the space left of the draft equal to the space right of the Ellis panel,
-  // with a fixed 24px gap between them. Recomputed when the window or the panel width changes.
   const [viewportWidth, setViewportWidth] = useState(0);
   useEffect(() => {
     const onResize = () => setViewportWidth(window.innerWidth);
@@ -110,19 +122,16 @@ export function EditorView({ article }: EditorViewProps) {
       ? Math.max(0, (viewportWidth - targetWidth - EDITOR_CARD_MAX - EDITOR_PANEL_GAP) / 2)
       : 0;
 
-  // Spring-animated width for fluid resize
   const springWidth = useSpring(targetWidth, {
     stiffness: reducedMotion ? 1000 : 400,
     damping: reducedMotion ? 100 : 35,
   });
 
-  // Handle height animation for the pill
   const handleHeight = useSpring(isResizing ? 80 : 40, {
     stiffness: 400,
     damping: 30,
   });
 
-  // Load sidebar width from localStorage on mount
   useEffect(() => {
     const stored = localStorage.getItem(SIDEBAR_STORAGE_KEY);
     if (stored) {
@@ -138,7 +147,6 @@ export function EditorView({ article }: EditorViewProps) {
     }
   }, [springWidth]);
 
-  // Calculate rubber-band width when dragging past limits
   const calculateRubberBandWidth = useCallback((rawWidth: number): number => {
     if (rawWidth < SIDEBAR_MIN_WIDTH) {
       const overshoot = SIDEBAR_MIN_WIDTH - rawWidth;
@@ -151,16 +159,14 @@ export function EditorView({ article }: EditorViewProps) {
     return rawWidth;
   }, []);
 
-  // Clamp to valid range (for final value)
   const clampWidth = useCallback((width: number): number => {
     return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width));
   }, []);
 
-  // Handle resize start
   const handleResizeStart = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     setIsResizing(true);
-    setHandleScale(1.15); // Pop on grab
+    setHandleScale(1.15);
     setTimeout(() => setHandleScale(1), 100);
     resizeRef.current = {
       startX: e.clientX,
@@ -168,7 +174,6 @@ export function EditorView({ article }: EditorViewProps) {
     };
   }, [targetWidth]);
 
-  // Handle double-click to reset
   const handleDoubleClick = useCallback(() => {
     const defaultWidth = getDefaultWidth();
     setTargetWidth(defaultWidth);
@@ -188,7 +193,6 @@ export function EditorView({ article }: EditorViewProps) {
 
     const handleMouseUp = () => {
       setIsResizing(false);
-      // Snap back from rubber-band and save clamped value
       const clampedWidth = clampWidth(targetWidth);
       setTargetWidth(clampedWidth);
       localStorage.setItem(SIDEBAR_STORAGE_KEY, clampedWidth.toString());
@@ -211,14 +215,13 @@ export function EditorView({ article }: EditorViewProps) {
   const wordCount = content.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
   const readTime = Math.max(1, Math.ceil(wordCount / 200));
 
-  const saveArticle = useCallback(async (updates: Partial<Article>) => {
+  const saveArticle = useCallback(async (updates: Partial<Draft>) => {
+    const config = getConfig();
+    if (!config) return;
+    
     setIsSaving(true);
     try {
-      await fetch(`/api/articles/${article.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updates),
-      });
+      await updateDraft(config, article.id, updates);
     } catch (error) {
       console.error('Failed to save:', error);
     } finally {
@@ -248,58 +251,57 @@ export function EditorView({ article }: EditorViewProps) {
   }, [saveArticle]);
 
   const handleStatusChange = useCallback((newStatus: string) => {
-    setStatus(newStatus);
-    saveArticle({ status: newStatus });
+    setStatus(newStatus as Draft['status']);
+    saveArticle({ status: newStatus as Draft['status'] });
   }, [saveArticle]);
 
   const handleEllisMessage = useCallback(async (message: string, onDelta: (text: string) => void): Promise<EllisResult> => {
-    try {
-      const response = await fetch(`/api/articles/${article.id}/brainstorm`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, stream: true }),
-      });
-      const type = response.headers.get('content-type') || '';
-      if (!response.ok || !response.body || !type.includes('ndjson')) {
-        // Calm error path: the user's message is saved even when Ellis can't answer (503)
-        const data = await response.json().catch(() => ({}));
-        if (data.userMessage) setMessages(prev => [...prev, data.userMessage]);
-        return { status: 'unavailable' };
-      }
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let partial = '';
-      let result: EllisResult | null = null;
-      const handle = (line: string) => {
-        if (!line.trim()) return;
-        const event = JSON.parse(line);
-        if (event.type === 'user') setMessages(prev => [...prev, event.userMessage]);
-        else if (event.type === 'delta') { partial += event.text; onDelta(event.text); }
-        else if (event.type === 'done') { setMessages(prev => [...prev, event.assistantMessage]); result = { status: 'done', message: event.assistantMessage }; }
-        else if (event.type === 'cut') result = { status: 'cut', partial: event.partial ?? partial };
-        else if (event.type === 'unavailable') result = { status: 'unavailable' };
-      };
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() ?? '';
-          lines.forEach(handle);
-        }
-        if (buffer) handle(buffer);
-      } catch {
-        // The connection dropped mid-reply
-      }
-      // No closing event means the stream was cut off: keep what arrived, but it was not saved
-      return result ?? (partial ? { status: 'cut', partial } : { status: 'unavailable' });
-    } catch (error) {
-      console.error('Failed to send message:', error instanceof Error ? error.message : String(error));
+    const config = getConfig();
+    if (!config) {
       return { status: 'unavailable' };
     }
-  }, [article.id]);
+
+    const userMessage = await addBrainstormMessage(config, article.id, {
+      articleId: article.id,
+      role: 'user',
+      content: message,
+    });
+    setMessages(prev => [...prev, userMessage]);
+
+    cues.send();
+
+    const result = await streamEllis(
+      message,
+      {
+        articleTitle: title,
+        articleContent: content,
+        previousMessages: messages.slice(-10).map(m => ({
+          role: (m.role === 'assistant' || m.role === 'ellis-bot' ? 'assistant' : 'user') as 'user' | 'assistant',
+          content: m.content,
+        })),
+      },
+      onDelta
+    );
+
+    if (result.status === 'done') {
+      const assistantMessage = await addBrainstormMessage(config, article.id, {
+        articleId: article.id,
+        role: 'assistant',
+        content: result.content,
+      });
+      setMessages(prev => [...prev, assistantMessage]);
+      cues.reply();
+      return { status: 'done', message: assistantMessage };
+    }
+
+    if (result.status === 'cut') {
+      cues.unavailable();
+      return { status: 'cut', partial: result.partial };
+    }
+
+    cues.unavailable();
+    return { status: 'unavailable' };
+  }, [article.id, title, content, messages]);
 
   const handleAcceptSuggestion = useCallback(async (id: string) => {
     const suggestion = suggestions.find(s => s.id === id);
@@ -310,60 +312,57 @@ export function EditorView({ article }: EditorViewProps) {
     setContent(newContent);
     setSuggestions(prev => prev.filter(s => s.id !== id));
     
-    await fetch(`/api/articles/${article.id}/suggestions/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'accepted' }),
-    });
-    await saveArticle({ content: newContent });
+    const config = getConfig();
+    if (config) {
+      await updateSuggestionStatus(config, article.id, id, 'accepted');
+      await saveArticle({ content: newContent });
+    }
   }, [article.id, content, suggestions, saveArticle]);
 
   const handleRejectSuggestion = useCallback(async (id: string) => {
     setSuggestions(prev => prev.filter(s => s.id !== id));
-    await fetch(`/api/articles/${article.id}/suggestions/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'rejected' }),
-    });
+    const config = getConfig();
+    if (config) {
+      await updateSuggestionStatus(config, article.id, id, 'rejected');
+    }
   }, [article.id]);
 
   const handleRejectAll = useCallback(async () => {
     const pendingIds = suggestions.filter(s => s.status === 'pending').map(s => s.id);
     setSuggestions([]);
-    await Promise.all(
-      pendingIds.map(id => 
-        fetch(`/api/articles/${article.id}/suggestions/${id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: 'rejected' }),
-        })
-      )
-    );
+    const config = getConfig();
+    if (config) {
+      for (const id of pendingIds) {
+        await updateSuggestionStatus(config, article.id, id, 'rejected');
+      }
+    }
   }, [article.id, suggestions]);
 
-  // InlineDiff reports the selected text after every change was accepted or rejected
   const handleSuggestionDone = useCallback(async (id: string, finalText: string) => {
     const suggestion = suggestions.find(s => s.id === id);
     if (!suggestion?.selectedText) return;
     const changed = finalText !== suggestion.selectedText;
     const newContent = changed ? content.replace(suggestion.selectedText, finalText) : content;
     if (changed) setContent(newContent);
-    // Let the diff show its finished state for a beat before it leaves
     window.setTimeout(() => setSuggestions(prev => prev.filter(s => s.id !== id)), 900);
-    await fetch(`/api/articles/${article.id}/suggestions/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: changed ? 'accepted' : 'rejected' }),
-    });
-    if (changed) await saveArticle({ content: newContent });
+    
+    const config = getConfig();
+    if (config) {
+      await updateSuggestionStatus(config, article.id, id, changed ? 'accepted' : 'rejected');
+      if (changed) await saveArticle({ content: newContent });
+    }
   }, [article.id, content, suggestions, saveArticle]);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  
   const handleDeleteArticle = async () => {
+    const config = getConfig();
+    if (!config) return;
+    
     setDeleting(true);
     try {
-      await fetch(`/api/articles/${article.id}`, { method: 'DELETE' });
+      await deleteDraft(config, article.id);
       setConfirmDelete(false);
       void slideNavigate(router, '/', pathname);
     } finally {
@@ -389,14 +388,12 @@ export function EditorView({ article }: EditorViewProps) {
     onDismissSuggestion: handleRejectSuggestion,
     tab: rightPanel,
     onTabChange: setRightPanel,
-    materials: <MaterialsPanel articleId={article.id} materials={article.materials} />,
+    materials: <MaterialsPanel articleId={article.id} materials={materials} onMaterialsChange={setMaterials} />,
   };
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row" style={{ background: 'var(--bg-canvas)' }}>
-      {/* Editor column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top bar */}
         <header className="kin-editor-head sticky top-0 z-30 px-4 py-3" style={{ background: 'var(--bg-canvas)' }}>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm min-w-0">
@@ -414,11 +411,9 @@ export function EditorView({ article }: EditorViewProps) {
           </div>
         </header>
 
-        {/* Editor area - in white panel */}
         <div className="kin-editor-main flex-1 px-4 pb-24 lg:pb-8">
           <div className="kin-editor-card">
             <div className="panel p-6 sm:p-8">
-              {/* Title input */}
               <textarea
                 rows={1}
                 value={title}
@@ -429,7 +424,6 @@ export function EditorView({ article }: EditorViewProps) {
                 className="kin-title w-full border-none bg-transparent mb-6"
               />
 
-              {/* Editor */}
               <Editor
                 content={content}
                 onChange={handleContentChange}
@@ -439,7 +433,6 @@ export function EditorView({ article }: EditorViewProps) {
         </div>
       </div>
 
-      {/* Right panel (desktop) with resize handle */}
       <motion.aside 
         className="kin-aside hidden lg:flex flex-col h-screen sticky top-0 relative"
         style={{ 
@@ -448,7 +441,6 @@ export function EditorView({ article }: EditorViewProps) {
           marginRight: sideMargin,
         }}
       >
-        {/* Resize handle */}
         <div
           className="absolute left-0 top-0 bottom-0 w-4 cursor-col-resize z-10 flex items-center justify-start"
           onMouseDown={handleResizeStart}
@@ -456,7 +448,6 @@ export function EditorView({ article }: EditorViewProps) {
           onMouseLeave={() => !isResizing && setIsHoveringHandle(false)}
           onDoubleClick={handleDoubleClick}
         >
-          {/* Visual pill indicator */}
           <motion.div 
             className="rounded-full"
             style={{
@@ -479,7 +470,6 @@ export function EditorView({ article }: EditorViewProps) {
           <EllisSidebar {...sidebarProps} />
         </div>
 
-        {/* Details – same surface, radius and inset as the Ellis panel above */}
         <section className="kin-surface kin-details" aria-label="Details">
           <h4 className="kin-details__title">Details</h4>
           <dl className="kin-details__rows">
@@ -511,33 +501,29 @@ export function EditorView({ article }: EditorViewProps) {
         </section>
       </motion.aside>
 
-      {/* Mobile: actions docked at the bottom, like Listen / Ask on Clusters.
-          Toast open / close (transitions.dev 22): the dock rises back in when the sheet closes and leaves faster as it opens. */}
       <div
         className={`kin-dock lg:hidden t-toast${showMobilePanel ? '' : ' is-open'}`}
         aria-hidden={showMobilePanel || undefined}
         inert={showMobilePanel || undefined}
       >
-          <button
-            type="button"
-            className="kin-dock__btn"
-            onClick={() => { setRightPanel('materials'); setShowMobilePanel(true); }}
-          >
-            <Paperclip className="w-4 h-4" />
-            Materials
-          </button>
-          <button
-            type="button"
-            className="kin-dock__ask"
-            onClick={() => { setRightPanel('ellis'); setShowMobilePanel(true); }}
-          >
-            <Sparkles className="w-4 h-4" />
-            Ask Ellis
-          </button>
+        <button
+          type="button"
+          className="kin-dock__btn"
+          onClick={() => { setRightPanel('materials'); setShowMobilePanel(true); }}
+        >
+          <Paperclip className="w-4 h-4" />
+          Materials
+        </button>
+        <button
+          type="button"
+          className="kin-dock__ask"
+          onClick={() => { setRightPanel('ellis'); setShowMobilePanel(true); }}
+        >
+          <Sparkles className="w-4 h-4" />
+          Ask Ellis
+        </button>
       </div>
 
-      {/* Mobile sheet: Toast open / close (transitions.dev 22). It stays mounted so it can rise in
-          and drop out, closing faster than it opens. */}
       <div
         className={`kin-sheet-scrim lg:hidden${sheetShown ? ' is-open' : ''}`}
         aria-hidden="true"
@@ -563,7 +549,7 @@ export function EditorView({ article }: EditorViewProps) {
         onConfirm={handleDeleteArticle}
         onCancel={() => setConfirmDelete(false)}
       >
-        “{title || 'Untitled'}” and your conversation with Ellis will be removed. This can’t be undone.
+        "{title || 'Untitled'}" and your conversation with Ellis will be removed. This can't be undone.
       </ConfirmDialog>
     </div>
   );

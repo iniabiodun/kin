@@ -1,0 +1,636 @@
+/**
+ * GitHub Storage Layer for Kin
+ * 
+ * Stores drafts as clean Markdown files with YAML frontmatter in `drafts/<slug>.md`
+ * Ellis data (brainstorm messages, suggestions, materials) stored in `.kin/<slug>/`
+ * Uses GitHub's REST Contents API with fine-grained PAT
+ */
+
+export interface Draft {
+  id: string;
+  title: string;
+  content: string;
+  status: 'idea' | 'drafting' | 'ready' | 'published';
+  wordCount: number;
+  aiSummary: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface BrainstormMessage {
+  id: string;
+  articleId: string;
+  role: 'user' | 'assistant' | 'ellis-bot';
+  content: string;
+  createdAt: Date;
+}
+
+export interface Suggestion {
+  id: string;
+  articleId: string;
+  selectionStart?: number;
+  selectionEnd?: number;
+  selectedText?: string;
+  suggestedText?: string;
+  content: string;
+  type: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  createdAt: Date;
+  source: string;
+}
+
+export interface Material {
+  id: string;
+  articleId: string;
+  type: 'note' | 'source' | 'style-guide';
+  title: string;
+  content: string;
+  url?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface KinConfig {
+  githubRepo: string;
+  githubToken: string;
+  openaiKey?: string;
+}
+
+interface GitHubFile {
+  name: string;
+  path: string;
+  sha: string;
+  type: 'file' | 'dir';
+  content?: string;
+}
+
+const CONFIG_KEY = 'kin-config';
+const SHA_CACHE_KEY = 'kin-sha-cache';
+
+export function getConfig(): KinConfig | null {
+  if (typeof window === 'undefined') return null;
+  const stored = localStorage.getItem(CONFIG_KEY);
+  if (!stored) return null;
+  try {
+    return JSON.parse(stored);
+  } catch {
+    return null;
+  }
+}
+
+export function setConfig(config: KinConfig): void {
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+}
+
+export function clearConfig(): void {
+  localStorage.removeItem(CONFIG_KEY);
+  localStorage.removeItem(SHA_CACHE_KEY);
+}
+
+function getShaCache(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  const stored = localStorage.getItem(SHA_CACHE_KEY);
+  if (!stored) return {};
+  try {
+    return JSON.parse(stored);
+  } catch {
+    return {};
+  }
+}
+
+function setShaCache(cache: Record<string, string>): void {
+  localStorage.setItem(SHA_CACHE_KEY, JSON.stringify(cache));
+}
+
+function updateSha(path: string, sha: string): void {
+  const cache = getShaCache();
+  cache[path] = sha;
+  setShaCache(cache);
+}
+
+function getSha(path: string): string | undefined {
+  return getShaCache()[path];
+}
+
+function removeSha(path: string): void {
+  const cache = getShaCache();
+  delete cache[path];
+  setShaCache(cache);
+}
+
+function parseRepo(repo: string): { owner: string; repo: string } {
+  const parts = repo.replace(/^https?:\/\/github\.com\//, '').split('/');
+  return { owner: parts[0], repo: parts[1] };
+}
+
+async function githubFetch(
+  config: KinConfig,
+  path: string,
+  options: RequestInit = {}
+): Promise<Response> {
+  const { owner, repo } = parseRepo(config.githubRepo);
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+  
+  return fetch(url, {
+    ...options,
+    headers: {
+      'Authorization': `Bearer ${config.githubToken}`,
+      'Accept': 'application/vnd.github.v3+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...options.headers,
+    },
+  });
+}
+
+export async function verifyGitHubAccess(config: KinConfig): Promise<boolean> {
+  try {
+    const { owner, repo } = parseRepo(config.githubRepo);
+    const response = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
+      headers: {
+        'Authorization': `Bearer ${config.githubToken}`,
+        'Accept': 'application/vnd.github.v3+json',
+      },
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+function generateId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function slugify(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 50) || 'untitled';
+}
+
+function countWords(text: string): number {
+  return text
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[^\w\s]/g, ' ')
+    .split(/\s+/)
+    .filter(word => word.length > 0)
+    .length;
+}
+
+function draftToMarkdown(draft: Draft): string {
+  const frontmatter = [
+    '---',
+    `id: "${draft.id}"`,
+    `title: "${draft.title.replace(/"/g, '\\"')}"`,
+    `status: "${draft.status}"`,
+    `createdAt: "${draft.createdAt.toISOString()}"`,
+    `updatedAt: "${draft.updatedAt.toISOString()}"`,
+    draft.aiSummary ? `aiSummary: "${draft.aiSummary.replace(/"/g, '\\"')}"` : null,
+    '---',
+    '',
+  ].filter(Boolean).join('\n');
+  
+  return frontmatter + draft.content;
+}
+
+function markdownToDraft(content: string, filename: string): Draft | null {
+  const frontmatterMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  if (!frontmatterMatch) return null;
+  
+  const [, yaml, body] = frontmatterMatch;
+  const meta: Record<string, string> = {};
+  
+  yaml.split('\n').forEach(line => {
+    const match = line.match(/^(\w+):\s*"?([^"]*)"?$/);
+    if (match) {
+      meta[match[1]] = match[2];
+    }
+  });
+  
+  const id = meta.id || filename.replace('.md', '');
+  const bodyContent = body.trim();
+  
+  return {
+    id,
+    title: meta.title || 'Untitled',
+    content: bodyContent,
+    status: (meta.status as Draft['status']) || 'idea',
+    wordCount: countWords(bodyContent),
+    aiSummary: meta.aiSummary || null,
+    createdAt: meta.createdAt ? new Date(meta.createdAt) : new Date(),
+    updatedAt: meta.updatedAt ? new Date(meta.updatedAt) : new Date(),
+  };
+}
+
+export async function listDrafts(config: KinConfig): Promise<Draft[]> {
+  try {
+    const response = await githubFetch(config, 'drafts');
+    
+    if (response.status === 404) {
+      return [];
+    }
+    
+    if (!response.ok) {
+      throw new Error(`Failed to list drafts: ${response.status}`);
+    }
+    
+    const files: GitHubFile[] = await response.json();
+    const drafts: Draft[] = [];
+    
+    for (const file of files) {
+      if (file.type === 'file' && file.name.endsWith('.md')) {
+        const fileResponse = await githubFetch(config, file.path);
+        if (fileResponse.ok) {
+          const fileData = await fileResponse.json();
+          updateSha(file.path, fileData.sha);
+          const content = atob(fileData.content.replace(/\n/g, ''));
+          const draft = markdownToDraft(content, file.name);
+          if (draft) {
+            drafts.push(draft);
+          }
+        }
+      }
+    }
+    
+    return drafts.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  } catch (error) {
+    console.error('Failed to list drafts:', error);
+    return [];
+  }
+}
+
+export async function getDraft(config: KinConfig, id: string): Promise<Draft | null> {
+  try {
+    const response = await githubFetch(config, 'drafts');
+    if (response.status === 404) return null;
+    if (!response.ok) return null;
+    
+    const files: GitHubFile[] = await response.json();
+    const file = files.find(f => f.name.endsWith('.md') && f.name.includes(id));
+    
+    if (!file) return null;
+    
+    const fileResponse = await githubFetch(config, file.path);
+    if (!fileResponse.ok) return null;
+    
+    const fileData = await fileResponse.json();
+    updateSha(file.path, fileData.sha);
+    const content = atob(fileData.content.replace(/\n/g, ''));
+    return markdownToDraft(content, file.name);
+  } catch (error) {
+    console.error('Failed to get draft:', error);
+    return null;
+  }
+}
+
+export async function createDraft(
+  config: KinConfig,
+  data: { title: string; content?: string; status?: Draft['status'] }
+): Promise<Draft | null> {
+  const id = generateId();
+  const now = new Date();
+  const slug = slugify(data.title || 'untitled');
+  const filename = `${slug}-${id}.md`;
+  const path = `drafts/${filename}`;
+  
+  const draft: Draft = {
+    id,
+    title: data.title || 'Untitled',
+    content: data.content || '',
+    status: data.status || 'idea',
+    wordCount: countWords(data.content || ''),
+    aiSummary: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  
+  const content = draftToMarkdown(draft);
+  
+  try {
+    const response = await githubFetch(config, path, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Create draft: ${draft.title}`,
+        content: btoa(unescape(encodeURIComponent(content))),
+      }),
+    });
+    
+    if (!response.ok) {
+      const error = await response.json();
+      console.error('Failed to create draft:', error);
+      return null;
+    }
+    
+    const result = await response.json();
+    updateSha(path, result.content.sha);
+    return draft;
+  } catch (error) {
+    console.error('Failed to create draft:', error);
+    return null;
+  }
+}
+
+export async function updateDraft(
+  config: KinConfig,
+  id: string,
+  updates: Partial<Draft>
+): Promise<Draft | null> {
+  try {
+    const response = await githubFetch(config, 'drafts');
+    if (!response.ok) return null;
+    
+    const files: GitHubFile[] = await response.json();
+    const file = files.find(f => f.name.endsWith('.md') && f.name.includes(id));
+    if (!file) return null;
+    
+    const fileResponse = await githubFetch(config, file.path);
+    if (!fileResponse.ok) return null;
+    
+    const fileData = await fileResponse.json();
+    const existingContent = atob(fileData.content.replace(/\n/g, ''));
+    const existingDraft = markdownToDraft(existingContent, file.name);
+    if (!existingDraft) return null;
+    
+    const updatedDraft: Draft = {
+      ...existingDraft,
+      ...updates,
+      updatedAt: new Date(),
+      wordCount: updates.content !== undefined 
+        ? countWords(updates.content) 
+        : existingDraft.wordCount,
+    };
+    
+    const newContent = draftToMarkdown(updatedDraft);
+    
+    const updateResponse = await githubFetch(config, file.path, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Update draft: ${updatedDraft.title}`,
+        content: btoa(unescape(encodeURIComponent(newContent))),
+        sha: fileData.sha,
+      }),
+    });
+    
+    if (updateResponse.status === 409) {
+      console.log('SHA conflict, retrying with fresh SHA...');
+      return updateDraft(config, id, updates);
+    }
+    
+    if (!updateResponse.ok) {
+      const error = await updateResponse.json();
+      console.error('Failed to update draft:', error);
+      return null;
+    }
+    
+    const result = await updateResponse.json();
+    updateSha(file.path, result.content.sha);
+    return updatedDraft;
+  } catch (error) {
+    console.error('Failed to update draft:', error);
+    return null;
+  }
+}
+
+export async function deleteDraft(config: KinConfig, id: string): Promise<boolean> {
+  try {
+    const response = await githubFetch(config, 'drafts');
+    if (!response.ok) return false;
+    
+    const files: GitHubFile[] = await response.json();
+    const file = files.find(f => f.name.endsWith('.md') && f.name.includes(id));
+    if (!file) return false;
+    
+    const fileResponse = await githubFetch(config, file.path);
+    if (!fileResponse.ok) return false;
+    
+    const fileData = await fileResponse.json();
+    
+    const deleteResponse = await githubFetch(config, file.path, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Delete draft`,
+        sha: fileData.sha,
+      }),
+    });
+    
+    if (!deleteResponse.ok) {
+      console.error('Failed to delete draft');
+      return false;
+    }
+    
+    removeSha(file.path);
+    
+    await deleteEllisData(config, id);
+    
+    return true;
+  } catch (error) {
+    console.error('Failed to delete draft:', error);
+    return false;
+  }
+}
+
+async function getEllisDataPath(config: KinConfig, draftId: string): Promise<string> {
+  return `.kin/${draftId}/data.json`;
+}
+
+interface EllisData {
+  messages: BrainstormMessage[];
+  suggestions: Suggestion[];
+  materials: Material[];
+}
+
+export async function getEllisData(config: KinConfig, draftId: string): Promise<EllisData> {
+  const path = await getEllisDataPath(config, draftId);
+  
+  try {
+    const response = await githubFetch(config, path);
+    
+    if (response.status === 404) {
+      return { messages: [], suggestions: [], materials: [] };
+    }
+    
+    if (!response.ok) {
+      return { messages: [], suggestions: [], materials: [] };
+    }
+    
+    const fileData = await response.json();
+    updateSha(path, fileData.sha);
+    const content = atob(fileData.content.replace(/\n/g, ''));
+    const data = JSON.parse(content);
+    
+    return {
+      messages: (data.messages || []).map((m: BrainstormMessage) => ({
+        ...m,
+        createdAt: new Date(m.createdAt),
+      })),
+      suggestions: (data.suggestions || []).map((s: Suggestion) => ({
+        ...s,
+        createdAt: new Date(s.createdAt),
+      })),
+      materials: (data.materials || []).map((m: Material) => ({
+        ...m,
+        createdAt: new Date(m.createdAt),
+        updatedAt: new Date(m.updatedAt),
+      })),
+    };
+  } catch (error) {
+    console.error('Failed to get Ellis data:', error);
+    return { messages: [], suggestions: [], materials: [] };
+  }
+}
+
+export async function saveEllisData(
+  config: KinConfig,
+  draftId: string,
+  data: EllisData
+): Promise<boolean> {
+  const path = await getEllisDataPath(config, draftId);
+  const content = JSON.stringify(data, null, 2);
+  
+  try {
+    let sha: string | undefined;
+    const existingResponse = await githubFetch(config, path);
+    if (existingResponse.ok) {
+      const existing = await existingResponse.json();
+      sha = existing.sha;
+    }
+    
+    const response = await githubFetch(config, path, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Update Ellis data for draft`,
+        content: btoa(unescape(encodeURIComponent(content))),
+        ...(sha ? { sha } : {}),
+      }),
+    });
+    
+    if (response.status === 409) {
+      console.log('SHA conflict on Ellis data, retrying...');
+      return saveEllisData(config, draftId, data);
+    }
+    
+    if (!response.ok) {
+      console.error('Failed to save Ellis data');
+      return false;
+    }
+    
+    const result = await response.json();
+    updateSha(path, result.content.sha);
+    return true;
+  } catch (error) {
+    console.error('Failed to save Ellis data:', error);
+    return false;
+  }
+}
+
+async function deleteEllisData(config: KinConfig, draftId: string): Promise<void> {
+  const path = await getEllisDataPath(config, draftId);
+  
+  try {
+    const response = await githubFetch(config, path);
+    if (!response.ok) return;
+    
+    const fileData = await response.json();
+    
+    await githubFetch(config, path, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Delete Ellis data`,
+        sha: fileData.sha,
+      }),
+    });
+    
+    removeSha(path);
+  } catch {
+  }
+}
+
+export async function addBrainstormMessage(
+  config: KinConfig,
+  draftId: string,
+  message: Omit<BrainstormMessage, 'id' | 'createdAt'>
+): Promise<BrainstormMessage> {
+  const data = await getEllisData(config, draftId);
+  
+  const newMessage: BrainstormMessage = {
+    ...message,
+    id: generateId(),
+    createdAt: new Date(),
+  };
+  
+  data.messages.push(newMessage);
+  await saveEllisData(config, draftId, data);
+  
+  return newMessage;
+}
+
+export async function addMaterial(
+  config: KinConfig,
+  draftId: string,
+  material: Omit<Material, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<Material> {
+  const data = await getEllisData(config, draftId);
+  const now = new Date();
+  
+  const newMaterial: Material = {
+    ...material,
+    id: generateId(),
+    createdAt: now,
+    updatedAt: now,
+  };
+  
+  data.materials.push(newMaterial);
+  await saveEllisData(config, draftId, data);
+  
+  return newMaterial;
+}
+
+export async function updateSuggestionStatus(
+  config: KinConfig,
+  draftId: string,
+  suggestionId: string,
+  status: Suggestion['status']
+): Promise<void> {
+  const data = await getEllisData(config, draftId);
+  
+  const suggestion = data.suggestions.find(s => s.id === suggestionId);
+  if (suggestion) {
+    suggestion.status = status;
+    await saveEllisData(config, draftId, data);
+  }
+}
+
+export interface Settings {
+  ellisVoiceGuide: string;
+}
+
+const SETTINGS_KEY = 'kin-settings';
+
+const DEFAULT_VOICE_GUIDE = `You are Ellis, a thoughtful writing partner. Your role is to help Ini discover and develop her ideas through conversation. Ask questions that illuminate, offer perspectives that expand, and suggest angles she might not have considered. You are curious, supportive, and genuinely interested in helping her find what she thinks. Keep responses conversational and focused. When she's stuck, ask questions rather than providing answers. When she has a direction, help her explore it more deeply.`;
+
+export function getSettings(): Settings {
+  if (typeof window === 'undefined') {
+    return { ellisVoiceGuide: DEFAULT_VOICE_GUIDE };
+  }
+  const stored = localStorage.getItem(SETTINGS_KEY);
+  if (!stored) {
+    return { ellisVoiceGuide: DEFAULT_VOICE_GUIDE };
+  }
+  try {
+    return JSON.parse(stored);
+  } catch {
+    return { ellisVoiceGuide: DEFAULT_VOICE_GUIDE };
+  }
+}
+
+export function saveSettings(settings: Settings): void {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+export { DEFAULT_VOICE_GUIDE };

@@ -2,18 +2,19 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { Upload, Link2, FileText, Plus, BookOpen } from 'lucide-react';
-import { Material } from '@prisma/client';
 import { SlidingTabs } from '@/components/ui/SlidingTabs';
 import { SavedRow } from '@/components/ui/SuccessCheck';
+import { getConfig, addMaterial, type Material } from '@/lib/github-store';
 
 interface MaterialsPanelProps {
   articleId: string;
   materials: Material[];
+  onMaterialsChange?: (materials: Material[]) => void;
 }
 
 type TabType = 'all' | 'sources' | 'notes';
 
-export function MaterialsPanel({ articleId, materials: initialMaterials }: MaterialsPanelProps) {
+export function MaterialsPanel({ articleId, materials: initialMaterials, onMaterialsChange }: MaterialsPanelProps) {
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [materials, setMaterials] = useState(initialMaterials);
   const [showAddNote, setShowAddNote] = useState(false);
@@ -21,6 +22,7 @@ export function MaterialsPanel({ articleId, materials: initialMaterials }: Mater
   const [noteContent, setNoteContent] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  
   useEffect(() => {
     if (!saved) return;
     const t = window.setTimeout(() => setSaved(null), 3200);
@@ -30,32 +32,31 @@ export function MaterialsPanel({ articleId, materials: initialMaterials }: Mater
   const handleAddNote = useCallback(async () => {
     if (!noteTitle.trim() || !noteContent.trim() || isSaving) return;
 
+    const config = getConfig();
+    if (!config) return;
+
     setIsSaving(true);
     try {
-      const response = await fetch(`/api/articles/${articleId}/materials`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'note',
-          title: noteTitle,
-          content: noteContent,
-        }),
+      const newMaterial = await addMaterial(config, articleId, {
+        articleId,
+        type: 'note',
+        title: noteTitle,
+        content: noteContent,
       });
 
-      if (response.ok) {
-        const newMaterial = await response.json();
-        setMaterials(prev => [...prev, newMaterial]);
-        setSaved(newMaterial.title ?? noteTitle);
-        setNoteTitle('');
-        setNoteContent('');
-        setShowAddNote(false);
-      }
+      const updatedMaterials = [...materials, newMaterial];
+      setMaterials(updatedMaterials);
+      onMaterialsChange?.(updatedMaterials);
+      setSaved(newMaterial.title ?? noteTitle);
+      setNoteTitle('');
+      setNoteContent('');
+      setShowAddNote(false);
     } catch (error) {
       console.error('Failed to add note:', error);
     } finally {
       setIsSaving(false);
     }
-  }, [articleId, noteTitle, noteContent, isSaving]);
+  }, [articleId, noteTitle, noteContent, isSaving, materials, onMaterialsChange]);
 
   const filteredMaterials = materials.filter(m => {
     if (activeTab === 'all') return true;
@@ -72,7 +73,6 @@ export function MaterialsPanel({ articleId, materials: initialMaterials }: Mater
 
   return (
     <div className="kin-materials">
-      {/* Filter, styled like the Ellis / Materials switch above it */}
       <div className="kin-materials__bar">
         <SlidingTabs label="Filter materials" value={activeTab} onChange={setActiveTab} items={tabs} />
       </div>
@@ -80,7 +80,6 @@ export function MaterialsPanel({ articleId, materials: initialMaterials }: Mater
       {saved && <SavedRow key={saved} title="Note saved" detail={saved} />}
 
       <div className="kin-materials__card">
-        {/* Empty state */}
         {materials.length === 0 && !showAddNote && (
           <div className="kin-materials__empty">
             <span className="kin-materials__empty-mark">
@@ -101,7 +100,6 @@ export function MaterialsPanel({ articleId, materials: initialMaterials }: Mater
           </div>
         )}
 
-        {/* Add note form */}
         {showAddNote && (
           <div className="kin-materials__form">
             <label htmlFor="kin-note-title" className="kin-label">Note title</label>
@@ -145,7 +143,6 @@ export function MaterialsPanel({ articleId, materials: initialMaterials }: Mater
           </div>
         )}
 
-        {/* Materials list */}
         {!showAddNote && materials.length > 0 && (
           <ul className="kin-materials__list">
             {filteredMaterials.map((material) => (
@@ -174,7 +171,6 @@ export function MaterialsPanel({ articleId, materials: initialMaterials }: Mater
         )}
       </div>
 
-      {/* Add actions docked at the bottom, on the same line as the Ellis composer */}
       {!showAddNote && materials.length > 0 && (
         <div className="kin-materials__dock">
           <button type="button" className="kin-chip kin-chip--icon">

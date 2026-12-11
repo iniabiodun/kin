@@ -1,7 +1,6 @@
 'use client';
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type CSSProperties } from 'react';
-import { play } from 'cuelume';
 
 /*
  * Ellis's orb: a charcoal disc (Cursor light ink #26251e) with a soft ground-coloured highlight, brought to life.
@@ -25,7 +24,6 @@ export function EllisOrb({ size }: { size?: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(true);
 
-  // Pause animation while hidden (e.g. the other tab is showing)
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
@@ -80,10 +78,3 @@ export function EllisOrb({ size }: { size?: number }) {
     </span>
   );
 }
-
-/** Cuelume cues for Ellis, kept quiet. */
-export const cues = {
-  send: () => play('tap', { emphasis: 'subtle', volume: 0.6 }),
-  reply: () => play('ready', { emphasis: 'subtle', volume: 0.5 }),
-  unavailable: () => play('error', { emphasis: 'subtle', volume: 0.5 }),
-};
