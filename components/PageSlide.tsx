@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { usePathname, useRouter } from 'next/navigation';
 
 /*
- * Page side-by-side (transitions.dev 08) between Drafts (/) and the editor (/editor/...).
+ * Page side-by-side (transitions.dev 08) between Drafts (/) and the editor (/editor?id=...).
  * Drafts is page 1 and leaves to the left; the editor is page 2 and leaves to the right.
  * The outgoing page slides and blurs away before the route changes, then the incoming page
  * slides in from its own side. Other routes, and the first load, don't animate.
@@ -16,14 +16,15 @@ const EXIT_MS = 250;
 const ENTER_MS = 250;
 
 function pageOf(path: string): '1' | '2' | null {
-  if (path === '/') return '1';
-  if (path.startsWith('/editor/')) return '2';
+  if (path === '/' || path === '') return '1';
+  if (path === '/editor' || path === '/editor/' || path.startsWith('/editor?')) return '2';
   return null;
 }
 
 function dirFor(from: string, to: string): Dir | null {
   const a = pageOf(from);
-  const b = pageOf(to.split('?')[0]);
+  const toPath = to.split('?')[0];
+  const b = pageOf(toPath);
   if (!a || !b || a === b) return null;
   return a === '1' ? 'forward' : 'back';
 }
@@ -58,7 +59,6 @@ export function PageSlide({ children }: { children: ReactNode }) {
   const reduced = () =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Outgoing half: slide the current page away, resolve when it has gone
   useEffect(() => {
     exitRunner = (d: Dir) =>
       new Promise<void>(resolve => {
@@ -72,7 +72,6 @@ export function PageSlide({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Incoming half: once the new route has rendered, slide it in from its side
   useLayoutEffect(() => {
     if (prevPath.current === pathname) return;
     const from = prevPath.current;
@@ -85,8 +84,6 @@ export function PageSlide({ children }: { children: ReactNode }) {
     }
     setDir(d);
     setPhase('enter-start');
-    // The wrapper is still at the outgoing page's offset. Snap it to the incoming page's side
-    // before paint, cancelling any transition left over from the exit, so it slides in from its own side.
     const el = ref.current;
     if (el) {
       el.getAnimations().forEach(a => a.cancel());
@@ -115,7 +112,6 @@ export function PageSlide({ children }: { children: ReactNode }) {
     };
   }, [pathname]);
 
-  // Links between the two pages (the editor's "Drafts" breadcrumb) leave through the slide too
   const onClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

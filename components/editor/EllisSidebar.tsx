@@ -1,19 +1,13 @@
 'use client';
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BrainstormMessage, Suggestion } from '@prisma/client';
 import { CommentThread, type ThreadMessage, type CommentThreadHandle, type ReplyStream } from '@/components/affectui/comment-thread';
-import { EllisOrb, OrbStateProvider, cues, type OrbState } from './EllisOrb';
+import { EllisOrb, OrbStateProvider, type OrbState } from './EllisOrb';
 import { SlidingTabs } from '@/components/ui/SlidingTabs';
 import { SavedRow } from '@/components/ui/SuccessCheck';
 import { InlineDiff } from '@/components/affectui/inline-diff';
-
-/*
- * Ellis panel, built on affectUI:
- * - CommentThread carries the conversation (messages, thinking state, composer)
- * - InlineDiff carries Ellis's suggested edits; deciding every change applies the result to the draft
- * Spacing comes from one scale (--kin-s1..s4 = 6/12/18/24px), set in globals.css under "Ellis panel".
- */
+import type { BrainstormMessage, Suggestion } from '@/lib/github-store';
+import { cues } from '@/lib/browser-llm';
 
 export type EllisTab = 'ellis' | 'materials';
 
@@ -40,16 +34,12 @@ const OFFLINE_REPLY =
 interface EllisSidebarProps {
   messages: BrainstormMessage[];
   suggestions: Suggestion[];
-  /** Sends a message and streams Ellis's reply through onDelta; resolves once the reply is saved, cut off, or unavailable */
   onSendMessage: (message: string, onDelta: (text: string) => void) => Promise<EllisResult>;
-  /** Every change in a suggestion was decided; finalText is the selected text after those decisions */
   onSuggestionDone: (id: string, finalText: string) => void;
   onDismissSuggestion: (id: string) => void;
   tab: EllisTab;
   onTabChange: (tab: EllisTab) => void;
-  /** The Materials view, shown when that tab is picked */
   materials: ReactNode;
-  /** Shows a close button (mobile sheet) */
   onClose?: () => void;
   variant?: 'panel' | 'sheet';
 }
@@ -76,7 +66,6 @@ export function EllisSidebar({
   onClose,
   variant = 'panel',
 }: EllisSidebarProps) {
-  // CommentThread keeps its own list after mount, so it only needs the saved messages once
   const [initial] = useState(() => messages.map(toThread));
   const [started, setStarted] = useState(messages.length > 0);
   const [count, setCount] = useState(messages.length);
@@ -86,7 +75,6 @@ export function EllisSidebar({
   const thread = useRef<CommentThreadHandle>(null);
   const [cardBox, setCardBox] = useState<{ top: number; height: number } | null>(null);
 
-  // Success check: a row confirms an accepted edit for a moment, after the diff itself has gone
   const [applied, setApplied] = useState<{ id: string; label: string }[]>([]);
   const markApplied = (id: string, label: string, original: string, finalText: string) => {
     onSuggestionDone(id, finalText);
@@ -103,7 +91,6 @@ export function EllisSidebar({
     async (text: string, stream: ReplyStream): Promise<ThreadMessage> => {
       setStarted(true);
       setCount(c => c + 1);
-      // The orb thinks until the first words arrive
       setOrbState('thinking');
       cues.send();
       let firstWords = true;
@@ -116,9 +103,7 @@ export function EllisSidebar({
       });
       if (result.status === 'done') {
         setCount(c => c + 1);
-        // The ready cue plays when the reply has finished
         cues.reply();
-        // A short ripple as the reply lands, then back to idle breathing
         setOrbState('sent');
         if (sentTimer.current) window.clearTimeout(sentTimer.current);
         sentTimer.current = window.setTimeout(() => setOrbState('idle'), 900);
@@ -127,7 +112,6 @@ export function EllisSidebar({
       cues.unavailable();
       setOrbState('idle');
       if (result.status === 'cut') {
-        // Keep the partial text on screen, clearly marked, and don't count it as a saved message
         return { id: `cut-${Date.now()}`, author: ELLIS, createdAt: Date.now(), text: result.partial, note: CUT_NOTE };
       }
       return { id: `offline-${Date.now()}`, author: ELLIS, createdAt: Date.now(), text: OFFLINE_REPLY };
@@ -135,7 +119,6 @@ export function EllisSidebar({
     [onSendMessage],
   );
 
-  // The empty state sits over CommentThread's card, so track where that card is
   useLayoutEffect(() => {
     const root = threadRef.current;
     const card = root?.querySelector<HTMLElement>('.ui-ct__card');
@@ -148,7 +131,6 @@ export function EllisSidebar({
     return () => ro.disconnect();
   }, [tab]);
 
-  // Starters go through CommentThread's imperative handle, so the thread posts them and shows its thinking state
   const sendStarter = (text: string) => thread.current?.send(text);
 
   return (
@@ -175,7 +157,6 @@ export function EllisSidebar({
         )}
       </div>
 
-      {/* Both stay mounted so the conversation survives a tab switch */}
       <div className="kin-ellis__materials" hidden={tab !== 'materials'}>
         {materials}
       </div>
