@@ -12,13 +12,13 @@
   --font-kicker: var(--font-sans);
   --font-mono: var(--font-sans);
 
-  /* ---- Kin surfaces — airy neutral canvas + crisp white elevation (ElevenLabs craft) ---- */
-  --kin-cotton: #F8F7F4;        /* Light airy canvas — whisper of warmth, never muddy tan */
-  --kin-cotton-warm: #F7F6F3;   /* Slightly warmer canvas sibling */
-  --kin-cotton-desk: #F7F6F3;   /* Desk / outer shell */
-  --kin-panel: #FFFFFF;         /* Elevated white containers */
-  --kin-surface-white: #FFFFFF;
-  --kin-ink: #171717;           /* Crisp near-black */
+  /* ---- Kin surfaces — tasteful paper neutrals (close-to-white, never stark #FFF) ---- */
+  --kin-cotton: #F4F2EC;        /* Quiet warm-neutral canvas / left rail */
+  --kin-cotton-warm: #F3F0E8;   /* Slightly warmer recessed sibling */
+  --kin-cotton-desk: #F3F0E8;   /* Desk / outer shell */
+  --kin-panel: #FCFBF8;         /* Luminous near-white elevated paper */
+  --kin-surface-white: #FBF9F5; /* Soft cotton paper alternate */
+  --kin-ink: #171715;           /* Crisp near-black */
   --kin-ink-soft: #71717A;      /* Clean secondary grey */
   --kin-line: rgba(0, 0, 0, 0.08);  /* Razor-clean 1px hairlines */
   --kin-hairline: 1px;
@@ -36,7 +36,7 @@
   --kin-elev-modal:
     0 4px 12px rgba(0, 0, 0, 0.06),
     0 20px 48px -8px rgba(0, 0, 0, 0.12);
-  --kin-folio-sheet-veil: #FFFFFF;
+  --kin-folio-sheet-veil: var(--kin-panel);
   --kin-folio-sheet-shadow: var(--kin-elev-card);
   --kin-red-pencil: #E24A1D;    /* Red-pencil accent — disciplined spark only */
   --kin-red-pencil-alt: #F54E00;
@@ -54,8 +54,8 @@
   --taste-mono: var(--font-mono);
   --taste-ease: cubic-bezier(0.4, 0, 0.2, 1);
   /* Spec states for the charcoal primary action */
-  --taste-ink-hover: #2a2a2a;
-  --taste-ink-active: #111111;
+  --taste-ink-hover: #2a2a28;
+  --taste-ink-active: #171715;
   --taste-framing: #e5e5e5;
   --taste-ink-text: #71717A;
   --taste-float: var(--kin-elev-modal);
@@ -74,11 +74,11 @@
   --accent-green-light: var(--taste-panel);
   --accent-green-hover: var(--taste-ink-hover);
 
-  /* Primary actions — solid near-black with white label (ElevenLabs) */
-  --cta: #111111;
-  --cta-hover: #2a2a2a;
-  --cta-active: #000000;
-  --cta-ink: #FFFFFF;
+  /* Primary actions — solid near-black with paper-ink-on-dark label */
+  --cta: #171715;
+  --cta-hover: #2a2a28;
+  --cta-active: #0c0c0b;
+  --cta-ink: #FCFBF8;
 
   /* Status: the spec has no status colours, so status uses its ink scale (see .kin-status-dot) */
   --status-idea: var(--taste-framing);
@@ -857,21 +857,21 @@ h1, h2, h3,
   padding: 10px 10px 10px 14px;
   border: 1px solid rgba(0, 0, 0, 0.09);
   border-radius: 16px;
-  background-color: #FFFFFF;
+  background-color: var(--kin-panel);
   background-image: none;
   box-shadow: var(--kin-elev-float);
   transition: border-color 160ms var(--kin-ease), box-shadow 160ms var(--kin-ease);
 }
 .kin-ellis .ui-ct__composer:focus-within {
-  background-color: #FFFFFF;
+  background-color: var(--kin-panel);
   background-image: none;
   border-color: rgba(0, 0, 0, 0.14);
   box-shadow: var(--kin-elev-float);
   outline: none;
 }
 .kin-ellis .ui-ct__send {
-  background: #111111;
-  color: #FFFFFF;
+  background: #171715;
+  color: var(--cta-ink);
   box-shadow: none;
 }
 
@@ -1245,21 +1245,21 @@ h1, h2, h3,
 /* Materials reader — bright frosted blur + crisp white elevated modal */
 .kin-materials__dialog.ui-dlgc {
   --ui-dlgc-scrim: transparent;
-  --ui-dlgc-surface: #FFFFFF;
-  --ui-dlgc-strong: #111111;
-  --ui-dlgc-ink: #171717;
+  --ui-dlgc-surface: var(--kin-panel);
+  --ui-dlgc-strong: #171715;
+  --ui-dlgc-ink: #171715;
   --ui-dlgc-text: #71717A;
   --ui-dlgc-icon: #71717A;
   --ui-dlgc-line: rgba(0, 0, 0, 0.08);
   --ui-dlgc-wash: rgba(0, 0, 0, 0.03);
   --ui-dlgc-shadow: var(--kin-elev-modal);
-  --ui-dlgc-btn: #FFFFFF;
+  --ui-dlgc-btn: var(--kin-panel);
   --ui-dlgc-btn-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
   --ui-dlgc-btn-shadow-hover: 0 0 0 1px rgba(0, 0, 0, 0.12);
-  --ui-dlgc-solid: #111111;
-  --ui-dlgc-on-solid: #FFFFFF;
+  --ui-dlgc-solid: #171715;
+  --ui-dlgc-on-solid: var(--cta-ink);
   --ui-dlgc-focus: color-mix(in srgb, var(--kin-red-pencil) 45%, transparent);
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(252, 251, 248, 0.72);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
@@ -1268,7 +1268,7 @@ h1, h2, h3,
 }
 .kin-materials__dialog .ui-dlgc__panel {
   border-radius: 18px;
-  background: #FFFFFF;
+  background: var(--kin-panel);
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: var(--kin-elev-modal);
 }
@@ -1285,7 +1285,7 @@ h1, h2, h3,
   background: var(--accent-green);
   font-size: 13px;
   font-weight: 500;
-  color: #fff;
+  color: var(--cta-ink);
 }
 .kin-btn-primary:disabled { opacity: 0.45; }
 .kin-sheet .kin-materials { padding-bottom: var(--kin-s3); }
@@ -1411,7 +1411,7 @@ h1, h2, h3,
 /* Send button in Ellis's composer */
 .kin-ellis .ui-ct__send {
   background: var(--cta);
-  color: #fff !important;
+  color: var(--cta-ink) !important;
   transition: background-color 200ms var(--kin-ease), transform 200ms var(--kin-ease), opacity 200ms var(--kin-ease);
 }
 .kin-ellis .ui-ct__send:not(:disabled):hover { background: var(--cta-hover); }
@@ -1815,9 +1815,9 @@ h1, h2, h3, .text-title { font-family: var(--font-serif); font-weight: 400; lett
 .prose-editor ::selection { background: rgba(245, 78, 0, 0.18); }
 small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: var(--taste-ink-text); }
 
-/* ---- Surfaces: crisp white elevation containers ---- */
+/* ---- Surfaces: luminous near-white paper elevation containers ---- */
 .panel, .panel-group, .kin-surface {
-  background: #FFFFFF;
+  background: var(--kin-panel);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
   box-shadow: none;
@@ -1946,17 +1946,17 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 .kin-ellis .ui-ct__composer {
   border: 1px solid rgba(0, 0, 0, 0.09);
   border-radius: 16px;
-  background-color: #FFFFFF;
+  background-color: var(--kin-panel);
   background-image: none;
   box-shadow: var(--kin-elev-float);
   transition: border-color 160ms var(--kin-ease), box-shadow 160ms var(--kin-ease);
 }
 .kin-ellis .ui-ct__composer:hover {
-  background-color: #FFFFFF;
+  background-color: var(--kin-panel);
   border-color: rgba(0, 0, 0, 0.12);
 }
 .kin-ellis .ui-ct__composer:focus-within {
-  background-color: #FFFFFF;
+  background-color: var(--kin-panel);
   background-image: none;
   border-color: rgba(0, 0, 0, 0.14);
   box-shadow: var(--kin-elev-float);
@@ -1964,14 +1964,14 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 }
 .kin-ellis .ui-ct__input { font-size: 14px; letter-spacing: 0.005em; outline: none; }
 .kin-ellis .ui-ct__send {
-  background: #111111;
-  color: #FFFFFF !important;
+  background: #171715;
+  color: var(--cta-ink) !important;
   border-radius: 999px;
   transition: background-color 160ms var(--kin-ease), opacity 160ms var(--kin-ease);
 }
 .kin-ellis .ui-ct__send:not(:disabled):hover { background: #2a2a2a; }
 .kin-ellis .ui-ct__send:not(:disabled):active { background: #000000; transform: none; }
-.kin-ellis .ui-ct__send:disabled { opacity: 0.35; background: #111111; color: #FFFFFF !important; }
+.kin-ellis .ui-ct__send:disabled { opacity: 0.35; background: #171715; color: var(--cta-ink) !important; }
 
 .kin-ellis .ui-df {
   --ui-df-ink: var(--taste-ink);
@@ -2113,7 +2113,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 .kin-dialog__scrim {
   position: absolute;
   inset: 0;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(252, 251, 248, 0.72);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   opacity: 0;
@@ -2126,7 +2126,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
   padding: 28px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 18px;
-  background: #FFFFFF;
+  background: var(--kin-panel);
   box-shadow: var(--kin-elev-modal);
 }
 .kin-dialog__title { font-size: 20px; line-height: 1.2; font-weight: 400; letter-spacing: -0.01em; color: var(--taste-ink); }
@@ -2228,16 +2228,16 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding: 0 10px;
   border-radius: 8px;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  background: #FFFFFF;
+  background: var(--kin-panel);
   color: #71717A;
   font: 500 12.5px/1 var(--font-sans);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   transition: background-color 140ms var(--kin-ease), border-color 140ms var(--kin-ease);
 }
 .kin-editor-head__read:hover {
-  background: #FAFAFA;
+  background: var(--kin-surface-white);
   border-color: rgba(0, 0, 0, 0.12);
-  color: #171717;
+  color: #171715;
 }
 .kin-desk--editor .kin-editor-main {
   flex: 1 1 auto;
@@ -3437,7 +3437,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding: 4px 4px 4px 12px;
   border: 1px solid var(--kin-line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--kin-panel);
   margin-bottom: 10px;
 }
 
@@ -3593,10 +3593,10 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 
 /* ========== 1. editorial — Open Paper (clean continuous canvas + serif prose) ========== */
 .kin-desk[data-structure="editorial"] {
-  background: #F8F7F4 !important;
+  background: var(--kin-cotton) !important;
 }
 .kin-desk[data-structure="editorial"] .kin-editor-head {
-  background: #F8F7F4 !important;
+  background: var(--kin-cotton) !important;
   box-shadow: none !important;
 }
 .kin-desk[data-structure="editorial"] .kin-editor-card > .panel {
@@ -3676,19 +3676,19 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 /* Composer: whisper top-lit sheen, no shadow / no harsh border */
 .kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__composer {
   border: 1px solid rgba(0, 0, 0, 0.09);
-  background-color: #FFFFFF;
+  background-color: var(--kin-panel);
   background-image: none;
   box-shadow: var(--kin-elev-float);
 }
 .kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__composer:focus-within {
-  background-color: #FFFFFF;
+  background-color: var(--kin-panel);
   background-image: none;
   border-color: rgba(0, 0, 0, 0.14);
   box-shadow: var(--kin-elev-float);
 }
 .kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__send {
-  background: #111111 !important;
-  color: #FFFFFF !important;
+  background: #171715 !important;
+  color: var(--cta-ink) !important;
 }
 .kin-desk[data-structure="editorial"] .kin-title,
 .kin-desk[data-structure="editorial"] .prose-editor,
@@ -3708,12 +3708,12 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   border-bottom-color: transparent;
 }
 
-/* ========== 2. folio — Recessed Folio (ElevenLabs crisp white elevation) ========== */
+/* ========== 2. folio — Recessed Folio (paper near-white elevation) ========== */
 .kin-desk[data-structure="folio"] {
-  background: #F7F6F3 !important;
+  background: var(--kin-cotton-desk) !important;
 }
 .kin-desk[data-structure="folio"] .kin-editor-head {
-  background: #F7F6F3 !important;
+  background: var(--kin-cotton-desk) !important;
   border-bottom-color: rgba(0, 0, 0, 0.08);
 }
 .kin-desk[data-structure="folio"] .kin-editor-main {
@@ -3722,13 +3722,13 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding-top: 12px;
 }
 .kin-desk[data-structure="folio"] .kin-editor-card > .panel {
-  background: #FFFFFF;
+  background: var(--kin-panel);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 18px;
   box-shadow: var(--kin-elev-card);
 }
 .kin-desk[data-structure="folio"] .kin-aside {
-  background: #FFFFFF;
+  background: var(--kin-panel);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-left: 1px solid rgba(0, 0, 0, 0.08);
   margin: 12px 14px 12px 6px;
@@ -3746,7 +3746,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   border: 0;
 }
 .kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer {
-  background-color: #FFFFFF;
+  background-color: var(--kin-panel);
   background-image: none;
   border: 1px solid rgba(0, 0, 0, 0.09);
   border-radius: 16px;
@@ -3754,13 +3754,13 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   margin: 8px 14px 16px;
 }
 .kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer:focus-within {
-  background-color: #FFFFFF;
+  background-color: var(--kin-panel);
   border-color: rgba(0, 0, 0, 0.14);
   box-shadow: var(--kin-elev-float);
 }
 .kin-desk[data-structure="folio"] .kin-ellis .ui-ct__send {
-  background: #111111 !important;
-  color: #FFFFFF !important;
+  background: #171715 !important;
+  color: var(--cta-ink) !important;
 }
 .kin-desk[data-structure="folio"] .kin-materials__list {
   border-top: 0;
@@ -3770,7 +3770,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="folio"] .kin-materials__li {
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
-  background: #FFFFFF;
+  background: var(--kin-panel);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   overflow: hidden;
   margin: 0;
@@ -3794,7 +3794,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="folio"] .kin-materials__chip {
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 8px;
-  background: #FFFFFF;
+  background: var(--kin-panel);
 }
 .kin-desk[data-structure="folio"] .kin-materials__chip[aria-pressed="true"],
 .kin-desk[data-structure="folio"] .kin-materials__chip:hover {
@@ -3805,7 +3805,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding: 12px 14px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
-  background: #FFFFFF;
+  background: var(--kin-panel);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
@@ -3813,26 +3813,26 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   margin-top: 8px;
 }
 .kin-desk[data-structure="folio"] .kin-note:hover {
-  background: #FAFAFA;
+  background: var(--kin-surface-white);
   border-bottom-color: rgba(0, 0, 0, 0.08);
 }
 .kin-desk[data-structure="folio"] .kin-note:has(+ .kin-note:hover) {
   border-bottom-color: rgba(0, 0, 0, 0.08);
 }
 .kin-desk[data-structure="folio"] .kin-passage {
-  background: #F7F6F3;
+  background: var(--kin-cotton-desk);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 10px;
   box-shadow: none;
 }
 .kin-desk[data-structure="folio"] .kin-chip {
-  background: #FFFFFF;
+  background: var(--kin-panel);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 10px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 .kin-desk[data-structure="folio"] .kin-chip:hover {
-  background: #FAFAFA;
+  background: var(--kin-surface-white);
   border-color: rgba(0, 0, 0, 0.12);
 }
 
@@ -3860,7 +3860,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   border-radius: 18px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-left: 1px solid rgba(0, 0, 0, 0.08);
-  background: #FFFFFF;
+  background: var(--kin-panel);
   box-shadow: var(--kin-elev-float);
   overflow: hidden;
 }
