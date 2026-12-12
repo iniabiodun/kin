@@ -66,6 +66,8 @@ interface GitHubFile {
 
 const CONFIG_KEY = 'kin-config';
 const SHA_CACHE_KEY = 'kin-sha-cache';
+const DRAFT_SESSION_CACHE_KEY = 'kin-draft-session-cache';
+const SESSION_CACHE_TTL_MS = 30000; // 30 seconds
 
 export function getConfig(): KinConfig | null {
   if (typeof window === 'undefined') return null;
@@ -85,6 +87,7 @@ export function setConfig(config: KinConfig): void {
 export function clearConfig(): void {
   localStorage.removeItem(CONFIG_KEY);
   localStorage.removeItem(SHA_CACHE_KEY);
+  clearDraftSessionCache();
 }
 
 function getShaCache(): Record<string, string> {
@@ -118,6 +121,65 @@ function removeSha(path: string): void {
   setShaCache(cache);
 }
 
+interface DraftSessionCache {
+  draft: Draft;
+  path: string;
+  expiresAt: number;
+}
+
+function getDraftSessionCache(): Record<string, DraftSessionCache> {
+  if (typeof window === 'undefined') return {};
+  const stored = sessionStorage.getItem(DRAFT_SESSION_CACHE_KEY);
+  if (!stored) return {};
+  try {
+    return JSON.parse(stored);
+  } catch {
+    return {};
+  }
+}
+
+function setDraftSessionCache(cache: Record<string, DraftSessionCache>): void {
+  sessionStorage.setItem(DRAFT_SESSION_CACHE_KEY, JSON.stringify(cache));
+}
+
+function cacheDraftInSession(id: string, draft: Draft, path: string): void {
+  const cache = getDraftSessionCache();
+  cache[id] = {
+    draft,
+    path,
+    expiresAt: Date.now() + SESSION_CACHE_TTL_MS,
+  };
+  setDraftSessionCache(cache);
+}
+
+function getDraftFromSessionCache(id: string): Draft | null {
+  const cache = getDraftSessionCache();
+  const entry = cache[id];
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    delete cache[id];
+    setDraftSessionCache(cache);
+    return null;
+  }
+  return {
+    ...entry.draft,
+    createdAt: new Date(entry.draft.createdAt),
+    updatedAt: new Date(entry.draft.updatedAt),
+  };
+}
+
+function clearDraftSessionCache(): void {
+  if (typeof window !== 'undefined') {
+    sessionStorage.removeItem(DRAFT_SESSION_CACHE_KEY);
+  }
+}
+
+function removeDraftFromSessionCache(id: string): void {
+  const cache = getDraftSessionCache();
+  delete cache[id];
+  setDraftSessionCache(cache);
+}
+
 function parseRepo(repo: string): { owner: string; repo: string } {
   const parts = repo.replace(/^https?:\/\/github\.com\//, '').split('/');
   return { owner: parts[0], repo: parts[1] };
@@ -133,10 +195,12 @@ async function githubFetch(
   
   return fetch(url, {
     ...options,
+    cache: 'no-store',
     headers: {
       'Authorization': `Bearer ${config.githubToken}`,
       'Accept': 'application/vnd.github.v3+json',
       'X-GitHub-Api-Version': '2022-11-28',
+      'Cache-Control': 'no-cache',
       ...options.headers,
     },
   });
@@ -146,9 +210,11 @@ export async function verifyGitHubAccess(config: KinConfig): Promise<boolean> {
   try {
     const { owner, repo } = parseRepo(config.githubRepo);
     const response = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
+      cache: 'no-store',
       headers: {
         'Authorization': `Bearer ${config.githubToken}`,
         'Accept': 'application/vnd.github.v3+json',
+        'Cache-Control': 'no-cache',
       },
     });
     return response.ok;
@@ -223,6 +289,10 @@ function markdownToDraft(content: string, filename: string): Draft | null {
   };
 }
 
+async function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 export async function listDrafts(config: KinConfig): Promise<Draft[]> {
   try {
     const response = await githubFetch(config, 'drafts');
@@ -261,33 +331,76 @@ export async function listDrafts(config: KinConfig): Promise<Draft[]> {
 }
 
 export async function getDraft(config: KinConfig, id: string): Promise<Draft | null> {
-  try {
-    const response = await githubFetch(config, 'drafts');
-    if (response.status === 404) return null;
-    if (!response.ok) return null;
-    
-    const files: GitHubFile[] = await response.json();
-    const file = files.find(f => f.name.endsWith('.md') && f.name.includes(id));
-    
-    if (!file) return null;
-    
-    const fileResponse = await githubFetch(config, file.path);
-    if (!fileResponse.ok) return null;
-    
-    const fileData = await fileResponse.json();
-    updateSha(file.path, fileData.sha);
-    const content = atob(fileData.content.replace(/\n/g, ''));
-    return markdownToDraft(content, file.name);
-  } catch (error) {
-    console.error('Failed to get draft:', error);
-    return null;
+  const cachedDraft = getDraftFromSessionCache(id);
+  if (cachedDraft) {
+    return cachedDraft;
   }
+
+  const maxRetries = 3;
+  const retryDelays = [0, 500, 1500];
+
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    if (attempt > 0) {
+      await sleep(retryDelays[attempt]);
+    }
+
+    try {
+      const response = await githubFetch(config, 'drafts');
+      
+      if (response.status === 404) {
+        if (attempt < maxRetries - 1) continue;
+        return null;
+      }
+      
+      if (!response.ok) {
+        if (attempt < maxRetries - 1) continue;
+        return null;
+      }
+      
+      const files: GitHubFile[] = await response.json();
+      const file = files.find(f => f.name.endsWith('.md') && f.name.includes(id));
+      
+      if (!file) {
+        if (attempt < maxRetries - 1) continue;
+        return null;
+      }
+      
+      const fileResponse = await githubFetch(config, file.path);
+      if (!fileResponse.ok) {
+        if (attempt < maxRetries - 1) continue;
+        return null;
+      }
+      
+      const fileData = await fileResponse.json();
+      updateSha(file.path, fileData.sha);
+      const content = atob(fileData.content.replace(/\n/g, ''));
+      const draft = markdownToDraft(content, file.name);
+      
+      if (draft) {
+        removeDraftFromSessionCache(id);
+      }
+      
+      return draft;
+    } catch (error) {
+      console.error(`Failed to get draft (attempt ${attempt + 1}):`, error);
+      if (attempt >= maxRetries - 1) {
+        return null;
+      }
+    }
+  }
+  
+  return null;
+}
+
+export interface CreateDraftResult {
+  draft: Draft | null;
+  error?: string;
 }
 
 export async function createDraft(
   config: KinConfig,
   data: { title: string; content?: string; status?: Draft['status'] }
-): Promise<Draft | null> {
+): Promise<CreateDraftResult> {
   const id = generateId();
   const now = new Date();
   const slug = slugify(data.title || 'untitled');
@@ -318,17 +431,41 @@ export async function createDraft(
     });
     
     if (!response.ok) {
-      const error = await response.json();
-      console.error('Failed to create draft:', error);
-      return null;
+      const errorData = await response.json().catch(() => ({}));
+      const errorMessage = errorData.message || `GitHub API error: ${response.status}`;
+      console.error('Failed to create draft:', errorData);
+      
+      if (response.status === 401) {
+        return { draft: null, error: 'Authentication failed. Please check your GitHub token in Settings.' };
+      }
+      if (response.status === 403) {
+        return { draft: null, error: 'Permission denied. Make sure your token has Contents read/write access.' };
+      }
+      if (response.status === 404) {
+        return { draft: null, error: 'Repository not found. Please check your repository name in Settings.' };
+      }
+      if (response.status === 422) {
+        return { draft: null, error: 'Could not create file. The repository may be in an invalid state.' };
+      }
+      
+      return { draft: null, error: errorMessage };
     }
     
     const result = await response.json();
     updateSha(path, result.content.sha);
-    return draft;
+    
+    cacheDraftInSession(id, draft, path);
+    
+    return { draft };
   } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
     console.error('Failed to create draft:', error);
-    return null;
+    
+    if (message.includes('NetworkError') || message.includes('fetch')) {
+      return { draft: null, error: 'Network error. Please check your connection and try again.' };
+    }
+    
+    return { draft: null, error: `Failed to create draft: ${message}` };
   }
 }
 
@@ -423,6 +560,7 @@ export async function deleteDraft(config: KinConfig, id: string): Promise<boolea
     }
     
     removeSha(file.path);
+    removeDraftFromSessionCache(id);
     
     await deleteEllisData(config, id);
     

@@ -33,7 +33,7 @@ export default function SettingsPage() {
   useEffect(() => {
     const storedConfig = getConfig();
     if (!storedConfig) {
-      router.replace('/login');
+      router.replace('/login/');
       return;
     }
     setConfigState(storedConfig);
@@ -107,7 +107,7 @@ export default function SettingsPage() {
   const handleDisconnect = () => {
     if (confirm('Disconnect from GitHub? Your drafts will remain in the repository, but you\'ll need to reconnect to access them.')) {
       clearConfig();
-      router.push('/login');
+      router.push('/login/');
     }
   };
 
