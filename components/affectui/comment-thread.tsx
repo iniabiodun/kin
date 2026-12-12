@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
+import { PassageQuote } from "@/components/editor/PassageQuote";
 
 /*
  * Comment Thread – one comment with its replies, including an assistant that reports what it did, in a single
@@ -285,9 +286,9 @@ export function CommentThread({
                   </time>
                 </div>
                 {m.quote && (
-                  <blockquote className="ui-ct__quote" dir="auto">
+                  <PassageQuote className="ui-ct__quote" dir="auto">
                     {m.quote}
-                  </blockquote>
+                  </PassageQuote>
                 )}
                 {m.text && (
                   <p className="ui-ct__text" dir="auto">
@@ -353,17 +354,13 @@ export function CommentThread({
         </div>
 
         {passage && (
-          <div className="ui-ct__passage" role="note" aria-label="Referenced passage">
-            <blockquote className="ui-ct__passage-quote">{passage}</blockquote>
-            <button
-              type="button"
-              className="ui-ct__passage-clear"
-              aria-label="Remove passage reference"
-              onClick={() => onPassageClear?.()}
-            >
-              <Icon d="m4 4 8 8M12 4l-8 8" size={12} />
-            </button>
-          </div>
+          <PassageQuote
+            variant="chip"
+            className="ui-ct__passage"
+            onClear={onPassageClear}
+          >
+            {passage}
+          </PassageQuote>
         )}
         <form
           className="ui-ct__composer"
@@ -552,58 +549,20 @@ img.ui-ct__avatar { box-shadow: 0 0 0 1px var(--ui-ct-avatar-ring); }
 .ui-ct__name { min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
 .ui-ct__time { flex: none; margin-left: auto; white-space: nowrap; font-size: 12.5px; color: var(--ui-ct-muted); font-variant-numeric: tabular-nums; }
 .ui-ct__text { margin: 8px 0 0; font-size: 14px; line-height: 21px; overflow-wrap: anywhere; white-space: pre-line; text-align: start; color: var(--ui-ct-text); }
-.ui-ct__quote {
-  margin: 8px 0 0;
-  padding: 8px 10px 8px 12px;
-  border-left: 2px solid var(--kin-red-pencil, #E24A1D);
-  border-radius: 0 4px 4px 0;
-  background: var(--kin-cotton, #FAF9F6);
-  box-shadow: inset 0 0 0 1px var(--kin-line, rgba(38, 37, 30, 0.12));
-  font-size: 13px;
-  line-height: 19px;
-  color: var(--ui-ct-text);
-  font-style: normal;
+.ui-ct__quote { margin: 8px 0 0; }
+.ui-ct__quote .kin-passage__text {
   display: -webkit-box;
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.ui-ct__passage {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0 6px 2px;
-  padding: 8px 8px 8px 12px;
-  border-left: 2px solid var(--kin-red-pencil, #E24A1D);
-  border-radius: 0 4px 4px 0;
-  background: var(--kin-cotton, #FAF9F6);
-  box-shadow: inset 0 0 0 1px var(--kin-line, rgba(38, 37, 30, 0.12));
-}
-.ui-ct__passage-quote {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 18px;
-  color: var(--ui-ct-text);
-  font-style: normal;
+.ui-ct__passage { margin: 0 6px 2px; }
+.ui-ct__passage .kin-passage__text {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.ui-ct__passage-clear {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ui-ct-muted) !important;
-}
-.ui-ct__passage-clear:hover { background: var(--ui-ct-hover); color: var(--ui-ct-ink) !important; }
 .ui-ct__command { color: var(--ui-ct-muted); }
 
 .ui-ct__status { margin-top: 8px; }

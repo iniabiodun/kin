@@ -153,6 +153,18 @@ function PreviewInner() {
     return null;
   }, [demo]);
 
+  // Client-only: avoids SSR/client Date and selection-rect hydration mismatches in demos
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  if (!ready) {
+    return <div className="min-h-screen" style={{ background: 'var(--kin-cotton)' }} />;
+  }
+
+  // Sidebar demo is a purpose-built composition; card/bar overlay the live editor
+  if (mode === 'sidebar') {
+    return <DemoOverlay mode="sidebar" />;
+  }
+
   return (
     <>
       <EditorView article={sampleArticle} />
