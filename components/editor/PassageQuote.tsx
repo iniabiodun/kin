@@ -20,8 +20,8 @@ interface PassageQuoteProps {
 }
 
 /**
- * Shared quoted-passage treatment for Ask Kin card, sidebar composer chip, and thread messages.
- * Recessed cotton paper + typographic Quote mark — never a vertical side stripe.
+ * Shared quoted-passage callout for Ask Kin card, sidebar composer chip, and thread messages.
+ * Lifted #F5F3F1 surface + crisp border — unmistakable vs plain reply copy.
  */
 export function PassageQuote({
   children,

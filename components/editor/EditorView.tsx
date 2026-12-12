@@ -15,6 +15,7 @@ import { MaterialsPanel } from './MaterialsPanel';
 import { VariantSwitcher } from './VariantSwitcher';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SubtleNumber } from '@/components/ui/SubtleNumber';
+import { Button } from '@/components/ui/button-clean';
 import { ReadItBack } from './ReadItBack';
 import {
   getConfig,
@@ -518,56 +519,63 @@ export function EditorView({ article }: EditorViewProps) {
           </div>
         </aside>
 
-        {/* Studio: Folio = one framed box; Open Paper = full-bleed open canvas */}
+        {/* Studio: writing stage (top bar + draft) shares one measure; Kin is a sibling pane */}
         <div className="kin-desk__studio">
-          <header className="kin-editor-head z-30 px-4">
-            <div className="flex items-center justify-between gap-2 w-full">
-              <div className="flex items-center gap-2 text-sm min-w-0" style={{ fontFamily: 'var(--font-sans)' }}>
-                <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
-                  Desk
-                </Link>
-                <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }} />
-                <span className="truncate" style={{ color: 'var(--kin-ink)', fontWeight: 500 }}>
-                  {title || 'Untitled'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowSpread(true)}
-                  className="kin-editor-head__read"
-                  title="Read"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  Read
-                </button>
-                {isSaving && (
-                  <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
-                )}
-              </div>
-            </div>
-          </header>
-
           <div className="kin-desk__body">
-            <div className="kin-editor-main flex-1 px-4 pb-24 lg:pb-8">
-              <div className="kin-editor-card">
-                <div className="panel p-6 sm:p-8">
-                  <textarea
-                    rows={1}
-                    value={title}
-                    onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
-                    placeholder="Title"
-                    aria-label="Title"
-                    className="kin-title w-full border-none bg-transparent mb-6"
-                  />
+            <div className="kin-desk__stage">
+              <header className="kin-editor-head z-30">
+                <div className="kin-editor-head__measure">
+                  <div
+                    className="kin-editor-head__crumb flex items-center gap-2 text-sm min-w-0"
+                    style={{ fontFamily: 'var(--font-sans)' }}
+                  >
+                    <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
+                      Desk
+                    </Link>
+                    <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }} />
+                    <span className="truncate" style={{ color: 'var(--kin-ink)', fontWeight: 500 }}>
+                      {title || 'Untitled'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-none">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="lg"
+                      className="kin-editor-head__read"
+                      title="Read"
+                      icon={<BookOpen strokeWidth={1.75} />}
+                      onClick={() => setShowSpread(true)}
+                    >
+                      Read
+                    </Button>
+                    {isSaving && (
+                      <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
+                    )}
+                  </div>
+                </div>
+              </header>
 
-                  <Editor
-                    content={content}
-                    onChange={handleContentChange}
-                    onSelectionChange={handleSelectionChange}
-                    pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
-                  />
+              <div className="kin-editor-main flex-1 pb-24 lg:pb-8">
+                <div className="kin-editor-card">
+                  <div className="panel kin-editor-panel">
+                    <textarea
+                      rows={1}
+                      value={title}
+                      onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                      placeholder="Title"
+                      aria-label="Title"
+                      className="kin-title w-full border-none bg-transparent mb-6"
+                    />
+
+                    <Editor
+                      content={content}
+                      onChange={handleContentChange}
+                      onSelectionChange={handleSelectionChange}
+                      pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
