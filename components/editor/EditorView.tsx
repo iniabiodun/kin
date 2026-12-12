@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { slideNavigate } from '@/components/PageSlide';
 import Link from 'next/link';
 import { 
-  ChevronRight, Sparkles, Paperclip, Clock, Trash2, Calendar, Hash, BookOpen
+  ChevronRight, Sparkles, Paperclip, Trash2, BookOpen
 } from 'lucide-react';
 import { motion, useSpring, AnimatePresence } from 'framer-motion';
 import { Editor, type SelectionInfo } from './Editor';
@@ -459,57 +459,111 @@ export function EditorView({ article }: EditorViewProps) {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row" style={{ background: 'var(--kin-cotton)' }}>
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="kin-editor-head sticky top-0 z-30 px-4 py-3" style={{ background: 'var(--kin-cotton)' }}>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
-                Desk
-              </Link>
-              <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }} />
-              <span className="truncate" style={{ color: 'var(--kin-ink)' }}>
-                {title || 'Untitled'}
-              </span>
+      <div className="flex-1 flex min-w-0">
+        {/* Left margin rail — full original Details, book-margin quiet */}
+        <aside className="kin-rail hidden xl:flex" aria-label="Details">
+          <div className="kin-rail__inner">
+            <p className="kin-rail__kicker">Details</p>
+
+            <div className="kin-rail__block">
+              <span className="kin-rail__label">Status</span>
+              <label className="kin-rail__status">
+                <span className="kin-status-dot" data-status={status} aria-hidden="true" />
+                <select
+                  value={status}
+                  onChange={(e) => handleStatusChange(e.target.value)}
+                  className="kin-rail__select"
+                >
+                  {STATUS_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowSpread(true)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs transition-colors"
-                style={{ 
-                  color: 'var(--kin-ink-soft)', 
-                  border: '1px solid var(--kin-line)',
-                }}
-                title="Read it back"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                Read it back
-              </button>
-              {isSaving && (
-                <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
-              )}
+
+            <div className="kin-rail__block">
+              <span className="kin-rail__label">Words</span>
+              <p className="kin-rail__value"><SubtleNumber value={wordCount} /></p>
             </div>
+
+            <div className="kin-rail__block">
+              <span className="kin-rail__label">Read</span>
+              <p className="kin-rail__value">{readTime} min</p>
+            </div>
+
+            <div className="kin-rail__block">
+              <span className="kin-rail__label">Created</span>
+              <p className="kin-rail__value">{formatDate(article.createdAt)}</p>
+            </div>
+
+            <div className="kin-rail__block">
+              <span className="kin-rail__label">Updated</span>
+              <p className="kin-rail__value">{formatDate(article.updatedAt)}</p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="kin-rail__delete"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Delete draft
+            </button>
           </div>
-        </header>
+        </aside>
 
-        <div className="kin-editor-main flex-1 px-4 pb-24 lg:pb-8">
-          <div className="kin-editor-card">
-            <div className="panel p-6 sm:p-8">
-              <textarea
-                rows={1}
-                value={title}
-                onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
-                onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
-                placeholder="Title"
-                aria-label="Title"
-                className="kin-title w-full border-none bg-transparent mb-6"
-              />
+        <div className="flex-1 flex flex-col min-w-0">
+          <header className="kin-editor-head sticky top-0 z-30 px-4 py-3" style={{ background: 'var(--kin-cotton)' }}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm min-w-0">
+                <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
+                  Desk
+                </Link>
+                <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }} />
+                <span className="truncate" style={{ color: 'var(--kin-ink)' }}>
+                  {title || 'Untitled'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowSpread(true)}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs transition-colors"
+                  style={{ 
+                    color: 'var(--kin-ink-soft)', 
+                    border: '1px solid var(--kin-line)',
+                  }}
+                  title="Read it back"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Read it back
+                </button>
+                {isSaving && (
+                  <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
+                )}
+              </div>
+            </div>
+          </header>
 
-              <Editor
-                content={content}
-                onChange={handleContentChange}
-                onSelectionChange={handleSelectionChange}
-                pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
-              />
+          <div className="kin-editor-main flex-1 px-4 pb-24 lg:pb-8">
+            <div className="kin-editor-card">
+              <div className="panel p-6 sm:p-8">
+                <textarea
+                  rows={1}
+                  value={title}
+                  onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                  placeholder="Title"
+                  aria-label="Title"
+                  className="kin-title w-full border-none bg-transparent mb-6"
+                />
+
+                <Editor
+                  content={content}
+                  onChange={handleContentChange}
+                  onSelectionChange={handleSelectionChange}
+                  pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -559,49 +613,9 @@ export function EditorView({ article }: EditorViewProps) {
           />
         </div>
 
-        <div className="kin-surface flex-1 min-h-0">
+        <div className="kin-aside__body flex-1 min-h-0">
           <EllisSidebar {...sidebarProps} />
         </div>
-
-        <section className="kin-surface kin-aside-meta" aria-label="Details">
-          <div className="kin-aside-meta__row">
-            <label className="kin-aside-meta__field">
-              <span className="kin-aside-meta__label">
-                <span className="kin-status-dot" data-status={status} aria-hidden="true" />
-                Status
-              </span>
-              <select
-                value={status}
-                onChange={(e) => handleStatusChange(e.target.value)}
-                className="kin-aside-meta__select"
-              >
-                {STATUS_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </label>
-            <div className="kin-aside-meta__stat">
-              <Hash className="w-3.5 h-3.5" aria-hidden />
-              <SubtleNumber value={wordCount} />
-            </div>
-            <div className="kin-aside-meta__stat">
-              <Clock className="w-3.5 h-3.5" aria-hidden />
-              {readTime}m
-            </div>
-            <div className="kin-aside-meta__stat kin-aside-meta__stat--date">
-              <Calendar className="w-3.5 h-3.5" aria-hidden />
-              {formatDate(article.updatedAt)}
-            </div>
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(true)}
-              className="kin-aside-meta__delete"
-              aria-label="Delete draft"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </section>
       </motion.aside>
 
       <div

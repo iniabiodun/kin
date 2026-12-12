@@ -7,7 +7,6 @@ import { UnderlineTabs } from '@/components/ui/UnderlineTabs';
 import { SavedRow } from '@/components/ui/SuccessCheck';
 import { InlineDiff } from '@/components/affectui/inline-diff';
 import { EmptyState } from '@/components/ui/empty-state-clean';
-import { Card, CardContent, CardFooter } from '@/components/ui/card-clean';
 import { Button } from '@/components/ui/button-clean';
 import type { BrainstormMessage, Suggestion } from '@/lib/github-store';
 import { cues } from '@/lib/browser-llm';
@@ -241,11 +240,9 @@ export function EllisSidebar({
               <SavedRow key={a.id} title="Edit applied to your draft" detail={a.label} />
             ))}
             {notes.map(s => (
-              <Card key={s.id} className="kin-note" as="article">
-                <CardContent className="kin-note__body">
-                  <p className="kin-note__text">{s.content}</p>
-                </CardContent>
-                <CardFooter className="kin-note__foot">
+              <article key={s.id} className="kin-note">
+                <p className="kin-note__text">{s.content}</p>
+                <div className="kin-note__foot">
                   <Button
                     type="button"
                     variant="ghost"
@@ -255,8 +252,8 @@ export function EllisSidebar({
                   >
                     Dismiss
                   </Button>
-                </CardFooter>
-              </Card>
+                </div>
+              </article>
             ))}
           </div>
         ) : (
