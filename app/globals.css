@@ -3264,3 +3264,280 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 @media (prefers-reduced-motion: reduce) {
   .kin-ask-float--bar { animation: none; }
 }
+
+/* ==========================================================================
+   Structure variants (editorial / folio / atelier) + out-of-system switcher
+   Promote a winner → delete [data-structure] blocks + VariantSwitcher files.
+   ========================================================================== */
+
+/* ---- Out-of-system Variant Switcher (NOT Kin chrome) ---- */
+.vs-switcher {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 80;
+  width: min(280px, calc(100vw - 32px));
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  color: #f4f4f5;
+  pointer-events: auto;
+}
+.vs-switcher__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #18181b;
+  color: #fafafa;
+  font: 600 12px/1 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.vs-switcher__mark {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #a3e635;
+  box-shadow: 0 0 0 3px rgba(163, 230, 53, 0.2);
+}
+.vs-switcher__chev {
+  margin-left: 4px;
+  opacity: 0.65;
+  font-weight: 500;
+}
+.vs-switcher__panel {
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #18181b;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+}
+.vs-switcher__heading {
+  margin: 0 0 8px;
+  padding: 0 4px;
+  font: 600 10px/1 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #a1a1aa;
+}
+.vs-switcher__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.vs-switcher__option {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: #e4e4e7;
+  transition: background-color 140ms ease;
+}
+.vs-switcher__option:hover { background: #27272a; }
+.vs-switcher__option[aria-pressed="true"] {
+  background: #27272a;
+  box-shadow: inset 0 0 0 1px #3f3f46;
+}
+.vs-switcher__name {
+  font: 600 13px/1.2 ui-sans-serif, system-ui, sans-serif;
+  color: #fafafa;
+}
+.vs-switcher__tag {
+  font: 400 11.5px/1.35 ui-sans-serif, system-ui, sans-serif;
+  color: #a1a1aa;
+}
+
+/* ---- Shared desk ---- */
+.kin-desk {
+  --desk-gap: 0px;
+}
+
+/* ========== 1. editorial — Open Paper ========== */
+.kin-desk[data-structure="editorial"] {
+  background: #FAF9F6 !important;
+}
+.kin-desk[data-structure="editorial"] .kin-editor-card > .panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+.kin-desk[data-structure="editorial"] .kin-aside {
+  border-left: 1px solid rgba(38, 37, 30, 0.05);
+  background: transparent;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.kin-desk[data-structure="editorial"] .kin-rail {
+  padding-top: 96px;
+}
+.kin-desk[data-structure="editorial"] .kin-passage {
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0;
+  border-radius: 0;
+  border-left: 0;
+}
+.kin-desk[data-structure="editorial"] .kin-materials__row:hover,
+.kin-desk[data-structure="editorial"] .kin-note:hover {
+  background: color-mix(in srgb, #F3EFE7 45%, transparent);
+}
+.kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__composer {
+  background: color-mix(in srgb, #F3EFE7 55%, transparent);
+  border-color: transparent;
+}
+.kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__composer:focus-within {
+  background: #fff;
+  border-color: rgba(38, 37, 30, 0.1);
+}
+
+/* ========== 2. folio — Recessed Folio ========== */
+.kin-desk[data-structure="folio"] {
+  background: #F3EFE7 !important;
+}
+.kin-desk[data-structure="folio"] .kin-editor-head {
+  background: transparent !important;
+}
+.kin-desk[data-structure="folio"] .kin-editor-main {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.kin-desk[data-structure="folio"] .kin-editor-card > .panel {
+  background: #FAF9F6;
+  border: 0;
+  border-radius: 14px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 1px 2px rgba(38, 37, 30, 0.04),
+    0 18px 48px rgba(38, 37, 30, 0.08);
+}
+.kin-desk[data-structure="folio"] .kin-aside {
+  background: color-mix(in srgb, #EDE7DB 70%, #F3EFE7);
+  border-left: 0;
+  margin: 16px 14px 16px 4px;
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(38, 37, 30, 0.05);
+  overflow: hidden;
+}
+.kin-desk[data-structure="folio"] .kin-rail {
+  background: transparent;
+}
+.kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer {
+  background: #FAF9F6;
+  border: 0;
+  box-shadow: 0 8px 24px rgba(38, 37, 30, 0.08);
+  margin: 8px 14px 18px;
+}
+.kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer:focus-within {
+  box-shadow: 0 10px 28px rgba(38, 37, 30, 0.12);
+}
+.kin-desk[data-structure="folio"] .kin-materials__row {
+  border-radius: 10px;
+  padding: 12px 10px;
+}
+.kin-desk[data-structure="folio"] .kin-materials__row:hover {
+  background: #FAF9F6;
+  box-shadow: 0 6px 18px rgba(38, 37, 30, 0.05);
+  transform: translateY(-1px);
+}
+.kin-desk[data-structure="folio"] .kin-materials__list,
+.kin-desk[data-structure="folio"] .kin-materials__li,
+.kin-desk[data-structure="folio"] .kin-note {
+  border-color: transparent;
+}
+.kin-desk[data-structure="folio"] .kin-note {
+  padding: 14px 10px;
+  border-radius: 10px;
+}
+.kin-desk[data-structure="folio"] .kin-note:hover {
+  background: #FAF9F6;
+}
+.kin-desk[data-structure="folio"] .kin-passage {
+  background: #FAF9F6;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+/* ========== 3. atelier — Floating Studio ========== */
+.kin-desk[data-structure="atelier"] {
+  background: #FAF9F6 !important;
+}
+.kin-desk[data-structure="atelier"] .kin-rail[data-collapsible] {
+  width: 176px;
+  min-width: 164px;
+  opacity: 0.88;
+  padding-right: 4px;
+}
+.kin-desk[data-structure="atelier"] .kin-editor-main {
+  padding-right: 4px;
+}
+.kin-desk[data-structure="atelier"] .kin-editor-card > .panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.kin-desk[data-structure="atelier"] .kin-aside {
+  margin: 18px 18px 18px 10px;
+  border-radius: 20px;
+  border-left: 0;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(38, 37, 30, 0.06),
+    0 8px 16px rgba(38, 37, 30, 0.04),
+    0 28px 64px rgba(38, 37, 30, 0.12);
+  overflow: hidden;
+}
+.kin-desk[data-structure="atelier"] .kin-ellis__head {
+  padding: 14px 16px 8px;
+}
+.kin-desk[data-structure="atelier"] .kin-ellis .ui-ct__composer {
+  background: #fff;
+  border: 1px solid rgba(38, 37, 30, 0.08);
+  box-shadow: 0 10px 28px rgba(38, 37, 30, 0.08);
+}
+.kin-desk[data-structure="atelier"] .kin-materials__row {
+  border-radius: 12px;
+  padding: 13px 10px;
+  transition: background-color 180ms var(--kin-ease), transform 220ms var(--kin-ease), box-shadow 220ms var(--kin-ease);
+}
+.kin-desk[data-structure="atelier"] .kin-materials__row:hover {
+  background: #F3EFE7;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(38, 37, 30, 0.06);
+}
+.kin-desk[data-structure="atelier"] .kin-materials__list {
+  border-top: 0;
+  gap: 4px;
+}
+.kin-desk[data-structure="atelier"] .kin-materials__li {
+  border-bottom: 0;
+}
+.kin-desk[data-structure="atelier"] .kin-passage {
+  background: #F3EFE7;
+  border-radius: 12px;
+}
+.kin-desk[data-structure="atelier"] .kin-note {
+  border-bottom: 0;
+  border-radius: 12px;
+  padding: 14px 12px;
+}
+.kin-desk[data-structure="atelier"] .kin-note:hover {
+  background: #F3EFE7;
+}
+
+@media (max-width: 1100px) {
+  .vs-switcher { left: 10px; bottom: 72px; }
+}

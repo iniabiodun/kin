@@ -16,7 +16,6 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { EditorView } from '@/components/editor/EditorView';
 import { AskKinFloat, type SelectionAnchor } from '@/components/editor/AskKinFloat';
-import { EllisSidebar } from '@/components/editor/EllisSidebar';
 import type { Draft, BrainstormMessage, Suggestion, Material } from '@/lib/github-store';
 
 const SAMPLE_PASSAGE =
@@ -129,7 +128,7 @@ function mockSelection(): SelectionAnchor {
   };
 }
 
-function DemoOverlay({ mode }: { mode: 'bar' | 'card' | 'sidebar' }) {
+function DemoOverlay({ mode }: { mode: 'bar' | 'card' }) {
   const [selection, setSelection] = useState<SelectionAnchor | null>(null);
 
   useEffect(() => {
@@ -138,42 +137,6 @@ function DemoOverlay({ mode }: { mode: 'bar' | 'card' | 'sidebar' }) {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-
-  if (mode === 'sidebar') {
-    return (
-      <div className="fixed inset-0 z-[70] flex" style={{ background: 'var(--kin-cotton)' }}>
-        <div className="flex-1 p-10 overflow-hidden min-w-0">
-          <h1 className="kin-title mb-4">Software for an audience of one.</h1>
-          <div className="panel p-8 max-w-[760px]">
-            <p className="prose-editor mb-4">
-              Every draft begins as a conversation with yourself. The first paragraph is usually too careful — polished before it has anything to say.
-            </p>
-            <p className="prose-editor mb-4">
-              <mark className="kin-ask-pin">{SAMPLE_PASSAGE}</mark> That is where Kin belongs, not as a second author, but as a sharp reader sitting in the margin.
-            </p>
-            <p className="prose-editor">
-              Highlight a line that feels soft, ask for pressure, and keep only what still sounds like you.
-            </p>
-          </div>
-        </div>
-        <aside className="w-[400px] shrink-0 h-full border-l min-w-0" style={{ borderColor: 'var(--kin-line)', background: 'var(--kin-panel)' }}>
-          <EllisSidebar
-            messages={sampleArticle.brainstormMessages}
-            suggestions={[]}
-            onSendMessage={async () => ({ status: 'unavailable' })}
-            onSuggestionDone={() => {}}
-            onDismissSuggestion={() => {}}
-            tab="ellis"
-            onTabChange={() => {}}
-            materials={<div />}
-            pendingPassage={SAMPLE_PASSAGE}
-            onPendingPassageClear={() => {}}
-            focusComposerKey={1}
-          />
-        </aside>
-      </div>
-    );
-  }
 
   if (!selection) return null;
 
@@ -236,15 +199,12 @@ function PreviewInner() {
     return <div className="min-h-screen" style={{ background: 'var(--kin-cotton)' }} />;
   }
 
-  if (mode === 'sidebar') {
-    return <DemoOverlay mode="sidebar" />;
-  }
-
   return (
     <>
       <EditorView article={sampleArticle} />
       {(mode === 'bar' || mode === 'card') && <DemoOverlay mode={mode} />}
       {(mode === 'materials' || mode === 'notes') && <TabDemo tab={mode} />}
+      {/* demo=sidebar uses the real EditorView desk (sample already has quoted Kin thread) */}
     </>
   );
 }

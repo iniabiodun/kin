@@ -12,6 +12,7 @@ import { Editor, type SelectionInfo } from './Editor';
 import { EllisSidebar, type EllisResult, type EllisTab, type SendMessageOptions } from './EllisSidebar';
 import { AskKinFloat } from './AskKinFloat';
 import { MaterialsPanel } from './MaterialsPanel';
+import { VariantSwitcher } from './VariantSwitcher';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SubtleNumber } from '@/components/ui/SubtleNumber';
 import { ReadItBack } from './ReadItBack';
@@ -28,6 +29,7 @@ import {
 } from '@/lib/github-store';
 import { streamEllis, cues } from '@/lib/browser-llm';
 import { askKinCues } from '@/lib/sounds';
+import { useStructureVariant } from '@/hooks/useStructureVariant';
 
 interface EditorViewProps {
   article: Draft & {
@@ -74,6 +76,7 @@ function useReducedMotion(): boolean {
 export function EditorView({ article }: EditorViewProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const { value: structure, setVariant: setStructure } = useStructureVariant();
   const [title, setTitle] = useState(article.title);
   const [content, setContent] = useState(article.content || '');
   const [status, setStatus] = useState(article.status);
@@ -458,10 +461,14 @@ export function EditorView({ article }: EditorViewProps) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row" style={{ background: 'var(--kin-cotton)' }}>
+    <div
+      className="kin-desk min-h-screen flex flex-col lg:flex-row"
+      data-structure={structure}
+      style={{ background: 'var(--kin-cotton)' }}
+    >
       <div className="flex-1 flex min-w-0">
         {/* Left margin rail — full original Details, book-margin quiet */}
-        <aside className="kin-rail hidden xl:flex" aria-label="Details">
+        <aside className="kin-rail hidden xl:flex" aria-label="Details" data-collapsible={structure === 'atelier' || undefined}>
           <div className="kin-rail__inner">
             <p className="kin-rail__kicker">Details</p>
 
@@ -675,6 +682,8 @@ export function EditorView({ article }: EditorViewProps) {
       >
         "{title || 'Untitled'}" and your conversation with Ellis will be removed. This can't be undone.
       </ConfirmDialog>
+
+      <VariantSwitcher value={structure} onChange={setStructure} />
     </div>
   );
 }
