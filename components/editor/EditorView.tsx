@@ -520,25 +520,22 @@ export function EditorView({ article }: EditorViewProps) {
         </aside>
 
         <div className="kin-desk__stage">
-          <header className="kin-editor-head z-30 px-4 py-3" style={{ background: 'var(--kin-cotton)' }}>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm min-w-0">
+          <header className="kin-editor-head z-30 px-4">
+            <div className="flex items-center justify-between gap-2 w-full">
+              <div className="flex items-center gap-2 text-sm min-w-0" style={{ fontFamily: 'var(--font-sans)' }}>
                 <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
                   Desk
                 </Link>
                 <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }} />
-                <span className="truncate" style={{ color: 'var(--kin-ink)' }}>
+                <span className="truncate" style={{ color: 'var(--kin-ink)', fontWeight: 500 }}>
                   {title || 'Untitled'}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => setShowSpread(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs transition-colors"
-                  style={{ 
-                    color: 'var(--kin-ink-soft)', 
-                    border: '1px solid var(--kin-line)',
-                  }}
+                  className="kin-editor-head__read"
                   title="Read"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
