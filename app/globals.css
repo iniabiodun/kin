@@ -16,10 +16,24 @@
   /* ---- Kin Cotton Paper Palette (high-end warm-white, NO yellowed staining) ---- */
   --kin-cotton: #FAF9F6;        /* Bright clean cotton rag paper */
   --kin-cotton-warm: #F7F7F4;   /* Slightly warmer variant */
+  --kin-cotton-desk: #F3EFE7;   /* Warm desk / recessed well tone */
   --kin-panel: #F5F4F0;         /* Panel surface */
   --kin-ink: #26251E;           /* Warm espresso ink */
   --kin-ink-soft: rgba(38, 37, 30, 0.64);
   --kin-line: rgba(38, 37, 30, 0.12);  /* 1px hairline borders */
+  /* True retina hairlines — warm cotton blend, never cold grey (@eeftp / @guerriero_se) */
+  --kin-hairline: 1px;
+  --kin-hairline-color: rgba(60, 50, 35, 0.07);
+  --kin-hairline-soft: rgba(60, 50, 35, 0.065);
+  --kin-hairline-strong: rgba(60, 50, 35, 0.08);
+  /* Whisper top-lit sheen for interactive controls (@ludvigrask_) */
+  --kin-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 100%);
+  /* Soft recessed-folio sheet lift (@shedsgns) — whisper multi-stop, not muddy */
+  --kin-folio-sheet-shadow:
+    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
+    0 1px 1px rgba(60, 50, 35, 0.025),
+    0 6px 16px rgba(60, 50, 35, 0.035),
+    0 16px 36px rgba(60, 50, 35, 0.025);
   --kin-red-pencil: #E24A1D;    /* Red-pencil accent for Kin's margin notes */
   --kin-red-pencil-alt: #F54E00;
   --kin-radius: 4px;
@@ -80,6 +94,13 @@
   --shadow-sm: none;
   --shadow-md: none;
   --shadow-lg: var(--taste-float);
+}
+
+/* Retina: step hairlines down to true 0.5px (@eeftp + @guerriero_se) */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi), (min-resolution: 2dppx) {
+  :root {
+    --kin-hairline: 0.5px;
+  }
 }
 
 * {
@@ -487,9 +508,9 @@ h1, h2, h3,
   gap: 0;
   min-width: 0;
   overflow-x: hidden;
-  /* Single whisper divider — no nested bordered panel */
-  border-left: 1px solid rgba(38, 37, 30, 0.06);
-  background: color-mix(in srgb, var(--kin-cotton) 92%, #F3EFE7);
+  /* Whisper-faint inner-edge hairline where sidebar meets writing area (@JaceThings) */
+  border-left: var(--kin-hairline) solid var(--kin-hairline-soft);
+  background: color-mix(in srgb, var(--kin-cotton) 92%, var(--kin-cotton-desk));
 }
 .kin-aside__body {
   display: flex;
@@ -703,12 +724,24 @@ h1, h2, h3,
   gap: 10px;
   min-width: 0;
   width: 100%;
-  padding: 14px 2px 14px;
-  border-bottom: 1px solid rgba(38, 37, 30, 0.06);
+  /* Align the text, not the box — tint bleeds outside the text column (@shedsgns) */
+  margin-inline: -12px;
+  padding: 14px 14px;
+  border-bottom: var(--kin-hairline) solid var(--kin-hairline-color);
   background: transparent;
+  border-radius: 0;
   align-self: start;
+  transition: background-color 160ms var(--kin-ease), border-color 160ms var(--kin-ease);
 }
-.kin-note:last-child { border-bottom: 0; }
+.kin-note:last-child { border-bottom-color: transparent; }
+/* Hide adjacent list borders on hover — liquid, seamless (@guerriero_se) */
+.kin-note:hover {
+  border-bottom-color: transparent;
+  background: color-mix(in srgb, var(--kin-cotton-desk) 45%, transparent);
+}
+.kin-note:has(+ .kin-note:hover) {
+  border-bottom-color: transparent;
+}
 .kin-note__text {
   margin: 0;
   width: 100%;
@@ -789,21 +822,22 @@ h1, h2, h3,
 .kin-ellis .ui-ct__text { margin-top: var(--kin-s1); font-size: 14px; line-height: 22px; }
 .kin-ellis .ui-ct__avatar--initials { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
 .kin-ellis .ui-ct__name { font-size: 13.5px; }
-/* Sleek low-profile composer — soft pill, not a box in a box */
+/* Sleek low-profile composer — soft pill + tonal fill (no 0.5px on pills — @mattstromawn) */
 .kin-ellis .ui-ct__composer {
   flex: none;
   margin: 4px 14px 16px;
   padding: 6px 6px 6px 14px;
-  border: 1px solid rgba(38, 37, 30, 0.08);
+  border: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.55);
+  background-color: color-mix(in srgb, var(--kin-cotton-desk) 55%, transparent);
+  background-image: var(--kin-sheen);
   box-shadow: none;
-  transition: border-color 200ms var(--kin-ease), background-color 200ms var(--kin-ease);
+  transition: background-color 200ms var(--kin-ease), box-shadow 200ms var(--kin-ease);
 }
 .kin-ellis .ui-ct__composer:focus-within {
-  border-color: rgba(38, 37, 30, 0.16);
-  background: #fff;
-  box-shadow: none;
+  background-color: #fff;
+  background-image: var(--kin-sheen);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--kin-red-pencil) 28%, transparent);
   outline: none;
 }
 .kin-ellis .ui-ct__send {
@@ -1017,33 +1051,44 @@ h1, h2, h3,
   list-style: none;
   min-width: 0;
   width: 100%;
-  border-top: 1px solid rgba(38, 37, 30, 0.06);
+  border-top: var(--kin-hairline) solid var(--kin-hairline-color);
+  transition: border-color 160ms var(--kin-ease);
 }
 .kin-materials__li {
   min-width: 0;
   width: 100%;
   max-width: 100%;
-  border-bottom: 1px solid rgba(38, 37, 30, 0.06);
+  border-bottom: var(--kin-hairline) solid var(--kin-hairline-color);
+  transition: border-color 160ms var(--kin-ease);
+}
+/* Hide adjacent hairline dividers on hover (@guerriero_se) */
+.kin-materials__li:hover,
+.kin-materials__li:has(+ .kin-materials__li:hover) {
+  border-bottom-color: transparent;
+}
+.kin-materials__list:has(> .kin-materials__li:first-child:hover) {
+  border-top-color: transparent;
 }
 .kin-materials__row {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  width: 100%;
+  width: calc(100% + 24px);
   min-width: 0;
-  margin: 0;
-  padding: 12px 4px;
+  /* Align the text, not the box — tint bleeds past the text column (@shedsgns) */
+  margin: 0 -12px;
+  padding: 12px 16px;
   border: 0;
   background: transparent;
   text-align: left;
   cursor: pointer;
   color: inherit;
   font: inherit;
-  border-radius: 6px;
+  border-radius: 0;
   transition: background-color 160ms var(--kin-ease);
 }
 .kin-materials__row:hover {
-  background: color-mix(in srgb, #F3EFE7 60%, transparent);
+  background: color-mix(in srgb, var(--kin-cotton-desk) 55%, transparent);
 }
 .kin-materials__icon {
   flex: none;
@@ -1159,8 +1204,37 @@ h1, h2, h3,
   gap: 8px;
 }
 .kin-materials__reader { min-width: 0; }
-.kin-materials__dialog {
-  --ui-dlg-bg: var(--kin-cotton, #FAF9F6);
+/* Materials reader — soft blurred warm backdrop (@gabriell_lab + @jh3yy) */
+.kin-materials__dialog.ui-dlgc {
+  --ui-dlgc-scrim: transparent;
+  --ui-dlgc-surface: var(--kin-cotton, #FAF9F6);
+  --ui-dlgc-strong: var(--kin-ink);
+  --ui-dlgc-ink: var(--kin-ink);
+  --ui-dlgc-text: var(--kin-ink-soft);
+  --ui-dlgc-icon: var(--kin-ink-soft);
+  --ui-dlgc-line: var(--kin-hairline-color);
+  --ui-dlgc-wash: color-mix(in srgb, var(--kin-cotton-desk) 70%, transparent);
+  --ui-dlgc-shadow:
+    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
+    0 1px 1px rgba(60, 50, 35, 0.03),
+    0 12px 32px rgba(60, 50, 35, 0.08),
+    0 28px 56px rgba(60, 50, 35, 0.05);
+  --ui-dlgc-btn: var(--kin-cotton);
+  --ui-dlgc-btn-shadow: 0 0 0 1px var(--kin-hairline-strong);
+  --ui-dlgc-btn-shadow-hover: 0 0 0 1px rgba(60, 50, 35, 0.12);
+  --ui-dlgc-solid: var(--kin-ink);
+  --ui-dlgc-on-solid: var(--kin-cotton);
+  --ui-dlgc-focus: color-mix(in srgb, var(--kin-red-pencil) 55%, transparent);
+  background: linear-gradient(180deg, rgba(38, 34, 28, 0.08) 0%, rgba(38, 34, 28, 0.14) 100%);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.kin-materials__dialog.ui-dlgc::backdrop {
+  background: transparent;
+}
+.kin-materials__dialog .ui-dlgc__panel {
+  border-radius: 12px;
+  background: var(--kin-cotton);
 }
 .kin-chip--icon {
   display: inline-flex;
@@ -1815,17 +1889,21 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 .kin-ellis .ui-ct__avatar--initials { font: 500 11px/1 var(--taste-sans); color: var(--taste-ink-text); }
 
 .kin-ellis .ui-ct__composer {
-  border: 1px solid rgba(38, 37, 30, 0.08);
+  /* Soft tonal pill + top-lit sheen — never 0.5px borders on pills (@mattstromawn) */
+  border: 0;
   border-radius: 200px;
-  background: rgba(255, 255, 255, 0.55);
+  background-color: color-mix(in srgb, var(--kin-cotton-desk) 55%, transparent);
+  background-image: var(--kin-sheen);
   box-shadow: none;
-  transition: border-color var(--kin-hover), background-color var(--kin-hover);
+  transition: background-color var(--kin-hover), box-shadow var(--kin-hover);
 }
-.kin-ellis .ui-ct__composer:hover { border-color: rgba(38, 37, 30, 0.12); }
+.kin-ellis .ui-ct__composer:hover {
+  background-color: color-mix(in srgb, var(--kin-cotton-desk) 72%, transparent);
+}
 .kin-ellis .ui-ct__composer:focus-within {
-  border-color: rgba(38, 37, 30, 0.16);
-  background: #fff;
-  box-shadow: none;
+  background-color: #fff;
+  background-image: var(--kin-sheen);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--kin-red-pencil) 28%, transparent);
   outline: none;
 }
 .kin-ellis .ui-ct__input { font-size: 14px; letter-spacing: 0.005em; outline: none; }
@@ -3111,28 +3189,29 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   background: transparent;
 }
 
-/* Sleek quote — whisper tint, no card border, typographic mark */
+/* Sleek quote — whisper tint bleeds past text column, no card border (@shedsgns) */
 .kin-passage {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, #F3EFE7 70%, transparent);
+  margin-inline: -12px;
+  margin-block: 0;
+  padding: 8px 12px;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--kin-cotton-desk) 42%, transparent);
   border: 0;
   box-sizing: border-box;
   min-width: 0;
 }
 
 .kin-passage--slip {
-  padding: 8px 10px;
+  padding: 8px 12px;
 }
 
 .kin-passage--chip {
   gap: 7px;
-  padding: 7px 8px;
-  border-radius: 8px;
+  padding: 7px 12px;
+  border-radius: 0;
 }
 
 .kin-passage__mark {
@@ -3363,9 +3442,13 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   --desk-gap: 0px;
 }
 
-/* ========== 1. editorial — Open Paper ========== */
+/* ========== 1. editorial — Open Paper (push further: zero shadows, pure cotton) ========== */
 .kin-desk[data-structure="editorial"] {
-  background: #FAF9F6 !important;
+  background: var(--kin-cotton) !important;
+}
+.kin-desk[data-structure="editorial"] .kin-editor-head {
+  background: transparent !important;
+  box-shadow: none !important;
 }
 .kin-desk[data-structure="editorial"] .kin-editor-card > .panel {
   border: 0;
@@ -3374,7 +3457,8 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   border-radius: 0;
 }
 .kin-desk[data-structure="editorial"] .kin-aside {
-  border-left: 1px solid rgba(38, 37, 30, 0.05);
+  /* Continuous paper — only the whisper inner-edge hairline separates (@JaceThings) */
+  border-left: var(--kin-hairline) solid var(--kin-hairline-soft);
   background: transparent;
   margin: 0;
   border-radius: 0;
@@ -3383,29 +3467,90 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="editorial"] .kin-rail {
   padding-top: 96px;
 }
+/* Ultra-refined typographic hierarchy: Details rail → draft → Kin companion */
+.kin-desk[data-structure="editorial"] .kin-rail__kicker {
+  font: 500 10px/1 var(--font-sans);
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--kin-ink) 42%, transparent);
+}
+.kin-desk[data-structure="editorial"] .kin-rail__label {
+  font: 500 9.5px/1 var(--font-sans);
+  letter-spacing: 0.12em;
+  color: color-mix(in srgb, var(--kin-ink) 40%, transparent);
+}
+.kin-desk[data-structure="editorial"] .kin-rail__select {
+  font: 500 13.5px/1.3 var(--font-sans);
+  letter-spacing: -0.01em;
+}
+.kin-desk[data-structure="editorial"] .kin-rail__value {
+  font: 400 12.5px/1.4 var(--font-mono);
+  color: color-mix(in srgb, var(--kin-ink) 72%, transparent);
+}
+.kin-desk[data-structure="editorial"] .kin-ellis__head {
+  padding: 18px 18px 10px;
+}
+.kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__scroll {
+  padding: 10px 20px 14px;
+}
+.kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__text {
+  font-size: 14.5px;
+  line-height: 23px;
+  letter-spacing: -0.005em;
+}
+.kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__name {
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: 0.01em;
+}
+/* Quote: pure text-aligned subtle tint / quiet indent — zero boxy feel */
 .kin-desk[data-structure="editorial"] .kin-passage {
-  background: transparent;
-  padding-left: 0;
-  padding-right: 0;
+  background: color-mix(in srgb, var(--kin-cotton-desk) 28%, transparent);
+  margin-inline: -12px;
+  padding: 6px 12px 6px 14px;
   border-radius: 0;
   border-left: 0;
+  box-shadow: none;
+}
+.kin-desk[data-structure="editorial"] .kin-passage__text {
+  font: 400 13.5px/1.5 var(--font-serif);
+  color: color-mix(in srgb, var(--kin-ink) 88%, transparent);
+}
+.kin-desk[data-structure="editorial"] .kin-passage__eyebrow {
+  letter-spacing: 0.1em;
+  opacity: 0.85;
 }
 .kin-desk[data-structure="editorial"] .kin-materials__row:hover,
 .kin-desk[data-structure="editorial"] .kin-note:hover {
-  background: color-mix(in srgb, #F3EFE7 45%, transparent);
+  background: color-mix(in srgb, var(--kin-cotton-desk) 38%, transparent);
 }
+/* Composer: whisper top-lit sheen, no shadow / no harsh border */
 .kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__composer {
-  background: color-mix(in srgb, #F3EFE7 55%, transparent);
-  border-color: transparent;
+  border: 0;
+  background-color: color-mix(in srgb, var(--kin-cotton-desk) 48%, transparent);
+  background-image: var(--kin-sheen);
+  box-shadow: none;
 }
 .kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__composer:focus-within {
-  background: #fff;
-  border-color: rgba(38, 37, 30, 0.1);
+  background-color: #fff;
+  background-image: var(--kin-sheen);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--kin-red-pencil) 22%, transparent);
+}
+.kin-desk[data-structure="editorial"] .kin-materials__list,
+.kin-desk[data-structure="editorial"] .kin-materials__li,
+.kin-desk[data-structure="editorial"] .kin-note {
+  border-color: var(--kin-hairline-color);
+}
+.kin-desk[data-structure="editorial"] .kin-materials__li:hover,
+.kin-desk[data-structure="editorial"] .kin-materials__li:has(+ .kin-materials__li:hover),
+.kin-desk[data-structure="editorial"] .kin-note:hover,
+.kin-desk[data-structure="editorial"] .kin-note:has(+ .kin-note:hover) {
+  border-bottom-color: transparent;
 }
 
-/* ========== 2. folio — Recessed Folio ========== */
+/* ========== 2. folio — Recessed Folio (soften shadows, elevate craft) ========== */
 .kin-desk[data-structure="folio"] {
-  background: #F3EFE7 !important;
+  /* ~2% lightness step below elevated cotton sheet */
+  background: var(--kin-cotton-desk) !important;
 }
 .kin-desk[data-structure="folio"] .kin-editor-head {
   background: transparent !important;
@@ -3415,64 +3560,68 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding-right: 8px;
 }
 .kin-desk[data-structure="folio"] .kin-editor-card > .panel {
-  background: #FAF9F6;
+  background: var(--kin-cotton);
   border: 0;
   border-radius: 14px;
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.7) inset,
-    0 1px 2px rgba(38, 37, 30, 0.04),
-    0 18px 48px rgba(38, 37, 30, 0.08);
+  /* Depth from surface contrast + blended hairline + whisper multi-stop (@shedsgns) */
+  box-shadow: var(--kin-folio-sheet-shadow);
 }
 .kin-desk[data-structure="folio"] .kin-aside {
-  background: color-mix(in srgb, #EDE7DB 70%, #F3EFE7);
+  /* Pure warm tone shift + faint inner-edge hairline — NO dark inset shadow */
+  background: color-mix(in srgb, #EBE5D8 55%, var(--kin-cotton-desk));
   border-left: 0;
   margin: 16px 14px 16px 4px;
   border-radius: 16px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(38, 37, 30, 0.05);
+  box-shadow: 0 0 0 var(--kin-hairline) var(--kin-hairline-soft);
   overflow: hidden;
 }
 .kin-desk[data-structure="folio"] .kin-rail {
   background: transparent;
 }
+.kin-desk[data-structure="folio"] .kin-rail__kicker,
+.kin-desk[data-structure="folio"] .kin-rail__label {
+  letter-spacing: 0.12em;
+}
+/* Floating composer: tiny soft downward lift + blended hairline ring */
 .kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer {
-  background: #FAF9F6;
+  background-color: var(--kin-cotton);
+  background-image: var(--kin-sheen);
   border: 0;
-  box-shadow: 0 8px 24px rgba(38, 37, 30, 0.08);
+  box-shadow:
+    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
+    0 2px 6px rgba(60, 50, 35, 0.03),
+    0 8px 18px rgba(60, 50, 35, 0.035);
   margin: 8px 14px 18px;
 }
 .kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer:focus-within {
-  box-shadow: 0 10px 28px rgba(38, 37, 30, 0.12);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--kin-red-pencil) 26%, transparent),
+    0 2px 8px rgba(60, 50, 35, 0.04),
+    0 10px 22px rgba(60, 50, 35, 0.04);
 }
-.kin-desk[data-structure="folio"] .kin-materials__row {
-  border-radius: 10px;
-  padding: 12px 10px;
+.kin-desk[data-structure="folio"] .kin-materials__list {
+  border-top-color: var(--kin-hairline-color);
+}
+.kin-desk[data-structure="folio"] .kin-materials__li {
+  border-bottom-color: var(--kin-hairline-color);
 }
 .kin-desk[data-structure="folio"] .kin-materials__row:hover {
-  background: #FAF9F6;
-  box-shadow: 0 6px 18px rgba(38, 37, 30, 0.05);
-  transform: translateY(-1px);
-}
-.kin-desk[data-structure="folio"] .kin-materials__list,
-.kin-desk[data-structure="folio"] .kin-materials__li,
-.kin-desk[data-structure="folio"] .kin-note {
-  border-color: transparent;
+  background: color-mix(in srgb, var(--kin-cotton) 72%, transparent);
 }
 .kin-desk[data-structure="folio"] .kin-note {
-  padding: 14px 10px;
-  border-radius: 10px;
+  border-bottom-color: var(--kin-hairline-color);
 }
 .kin-desk[data-structure="folio"] .kin-note:hover {
-  background: #FAF9F6;
+  background: color-mix(in srgb, var(--kin-cotton) 72%, transparent);
 }
 .kin-desk[data-structure="folio"] .kin-passage {
-  background: #FAF9F6;
-  border-radius: 10px;
-  padding: 10px 12px;
+  background: color-mix(in srgb, var(--kin-cotton) 78%, transparent);
+  box-shadow: 0 0 0 var(--kin-hairline) var(--kin-hairline-soft);
 }
 
-/* ========== 3. atelier — Floating Studio ========== */
+/* ========== 3. atelier — Floating Studio (kept for A/B) ========== */
 .kin-desk[data-structure="atelier"] {
-  background: #FAF9F6 !important;
+  background: var(--kin-cotton) !important;
 }
 .kin-desk[data-structure="atelier"] .kin-rail[data-collapsible] {
   width: 176px;
@@ -3495,28 +3644,24 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   border-left: 0;
   background: #fff;
   box-shadow:
-    0 0 0 1px rgba(38, 37, 30, 0.06),
-    0 8px 16px rgba(38, 37, 30, 0.04),
-    0 28px 64px rgba(38, 37, 30, 0.12);
+    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
+    0 8px 16px rgba(60, 50, 35, 0.035),
+    0 24px 56px rgba(60, 50, 35, 0.08);
   overflow: hidden;
 }
 .kin-desk[data-structure="atelier"] .kin-ellis__head {
   padding: 14px 16px 8px;
 }
 .kin-desk[data-structure="atelier"] .kin-ellis .ui-ct__composer {
-  background: #fff;
-  border: 1px solid rgba(38, 37, 30, 0.08);
-  box-shadow: 0 10px 28px rgba(38, 37, 30, 0.08);
-}
-.kin-desk[data-structure="atelier"] .kin-materials__row {
-  border-radius: 12px;
-  padding: 13px 10px;
-  transition: background-color 180ms var(--kin-ease), transform 220ms var(--kin-ease), box-shadow 220ms var(--kin-ease);
+  background-color: #fff;
+  background-image: var(--kin-sheen);
+  border: 0;
+  box-shadow:
+    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
+    0 6px 18px rgba(60, 50, 35, 0.05);
 }
 .kin-desk[data-structure="atelier"] .kin-materials__row:hover {
-  background: #F3EFE7;
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(38, 37, 30, 0.06);
+  background: color-mix(in srgb, var(--kin-cotton-desk) 70%, transparent);
 }
 .kin-desk[data-structure="atelier"] .kin-materials__list {
   border-top: 0;
@@ -3526,16 +3671,13 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   border-bottom: 0;
 }
 .kin-desk[data-structure="atelier"] .kin-passage {
-  background: #F3EFE7;
-  border-radius: 12px;
+  background: color-mix(in srgb, var(--kin-cotton-desk) 65%, transparent);
 }
 .kin-desk[data-structure="atelier"] .kin-note {
   border-bottom: 0;
-  border-radius: 12px;
-  padding: 14px 12px;
 }
 .kin-desk[data-structure="atelier"] .kin-note:hover {
-  background: #F3EFE7;
+  background: color-mix(in srgb, var(--kin-cotton-desk) 65%, transparent);
 }
 
 @media (max-width: 1100px) {
