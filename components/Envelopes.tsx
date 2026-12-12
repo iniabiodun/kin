@@ -6,6 +6,7 @@ import { slideNavigate } from '@/components/PageSlide';
 import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion';
 import { KinNav } from './WritingDesk';
 import { getConfig, createDraft, type Draft } from '@/lib/github-store';
+import { envelopeCues } from '@/lib/sounds';
 
 interface EnvelopesProps {
   articles: Draft[];
@@ -66,8 +67,12 @@ export function Envelopes({ articles }: EnvelopesProps) {
       document.removeEventListener('touchend', handleEnd);
 
       if (tearProgress > 0.7) {
+        envelopeCues.tearComplete();
         await handleNewPage();
       } else {
+        if (tearProgress > 0.1) {
+          envelopeCues.tearSnapBack();
+        }
         setTearProgress(0);
       }
     };

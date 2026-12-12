@@ -1,7 +1,8 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import { spreadCues } from '@/lib/sounds';
 
 interface ReadItBackProps {
   title: string;
@@ -62,6 +63,15 @@ export function ReadItBack({ title, content, onClose }: ReadItBackProps) {
   const [leftPage, rightPage] = useMemo(() => splitIntoPages(plainText), [plainText]);
   const pullQuote = useMemo(() => extractPullQuote(content), [content]);
   const firstLetter = plainText.charAt(0).toUpperCase();
+
+  useEffect(() => {
+    spreadCues.open();
+  }, []);
+
+  const handleClose = () => {
+    spreadCues.close();
+    onClose();
+  };
 
   return (
     <motion.div
@@ -135,7 +145,7 @@ export function ReadItBack({ title, content, onClose }: ReadItBackProps) {
           <span className="kin-spread__pagenum">2</span>
 
           <button
-            onClick={onClose}
+            onClick={handleClose}
             style={{
               position: 'absolute',
               top: '24px',

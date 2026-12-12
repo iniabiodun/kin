@@ -6,6 +6,7 @@ import { slideNavigate } from '@/components/PageSlide';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Book, FileText, Sparkles } from 'lucide-react';
 import { getConfig, createDraft, type Draft } from '@/lib/github-store';
+import { deskCues } from '@/lib/sounds';
 
 interface WritingDeskProps {
   articles: Draft[];
@@ -43,6 +44,7 @@ export function WritingDesk({ articles, userName = 'Ini' }: WritingDeskProps) {
 
   const handlePickUp = useCallback(() => {
     if (latestDraft) {
+      deskCues.tapAction();
       void slideNavigate(router, `/editor/?id=${latestDraft.id}`, pathname);
     }
   }, [latestDraft, router, pathname]);
@@ -51,6 +53,7 @@ export function WritingDesk({ articles, userName = 'Ini' }: WritingDeskProps) {
     const config = getConfig();
     if (!config || isCreating) return;
 
+    deskCues.tapAction();
     setIsCreating(true);
     try {
       const result = await createDraft(config, {
@@ -70,6 +73,7 @@ export function WritingDesk({ articles, userName = 'Ini' }: WritingDeskProps) {
   }, [isCreating, router, pathname]);
 
   const handleAskKin = useCallback(() => {
+    deskCues.tapAction();
     if (latestDraft) {
       void slideNavigate(router, `/editor/?id=${latestDraft.id}&panel=kin`, pathname);
     } else {
