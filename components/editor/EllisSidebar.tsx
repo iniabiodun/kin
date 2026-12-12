@@ -6,10 +6,11 @@ import { EllisOrb, OrbStateProvider, type OrbState } from './EllisOrb';
 import { SlidingTabs } from '@/components/ui/SlidingTabs';
 import { SavedRow } from '@/components/ui/SuccessCheck';
 import { InlineDiff } from '@/components/affectui/inline-diff';
+import { EmptyState } from '@/components/ui/empty-state-clean';
 import type { BrainstormMessage, Suggestion } from '@/lib/github-store';
 import { cues } from '@/lib/browser-llm';
 
-export type EllisTab = 'ellis' | 'materials';
+export type EllisTab = 'ellis' | 'notes' | 'materials';
 
 export type EllisResult =
   | { status: 'done'; message: BrainstormMessage }
@@ -50,14 +51,17 @@ interface EllisSidebarProps {
   materials: ReactNode;
   onClose?: () => void;
   variant?: 'panel' | 'sheet';
-  /** Pending highlighted passage waiting above the composer */
   pendingPassage?: string | null;
   onPendingPassageClear?: () => void;
-  /** Bump to focus the composer (e.g. after "Reference in sidebar") */
   focusComposerKey?: number;
-  /** Send from the floating Ask Kin card into this thread */
   queuedAsk?: { prompt: string; quote: string } | null;
   onQueuedAskConsumed?: () => void;
+}
+
+function withKinSignoff(content: string): string {
+  const trimmed = content.trimEnd();
+  if (/(?:—|-)\s*K\.?\s*$/u.test(trimmed)) return trimmed;
+  return `${trimmed} — K.`;
 }
 
 function toThread(m: BrainstormMessage): ThreadMessage {
@@ -66,7 +70,7 @@ function toThread(m: BrainstormMessage): ThreadMessage {
     id: m.id,
     author: fromKin ? KIN : INI,
     createdAt: new Date(m.createdAt),
-    text: fromKin ? m.content + ' — K.' : m.content,
+    text: fromKin ? withKinSignoff(m.content) : m.content,
     quote: m.quotedText,
   };
 }
@@ -108,6 +112,7 @@ export function EllisSidebar({
   const pending = useMemo(() => suggestions.filter(s => s.status === 'pending'), [suggestions]);
   const edits = pending.filter(s => s.type === 'edit' && s.selectedText && s.suggestedText);
   const notes = pending.filter(s => !(s.type === 'edit' && s.selectedText && s.suggestedText));
+  const openNotesCount = edits.length + notes.length;
 
   const reply = useCallback(
     async (text: string, stream: ReplyStream, meta?: { quote?: string }): Promise<ThreadMessage> => {
@@ -174,6 +179,21 @@ export function EllisSidebar({
 
   const sendStarter = (text: string) => thread.current?.send(text);
 
+  const tabItems = [
+    { value: 'ellis' as const, label: 'Kin' },
+    {
+      value: 'notes' as const,
+      label: openNotesCount > 0 ? (
+        <span className="kin-ellis__tab-label">
+          Notes<span className="kin-ellis__tab-count"> · {openNotesCount}</span>
+        </span>
+      ) : (
+        'Notes'
+      ),
+    },
+    { value: 'materials' as const, label: 'Materials' },
+  ];
+
   return (
     <OrbStateProvider state={orbState}>
     <div className="kin-ellis" data-variant={variant} data-orb={orbState}>
@@ -182,7 +202,7 @@ export function EllisSidebar({
           label="Side panel"
           value={tab}
           onChange={onTabChange}
-          items={[{ value: 'ellis', label: 'Kin' }, { value: 'materials', label: 'Materials' }]}
+          items={tabItems}
         />
         {tab === 'ellis' && count > 0 && (
           <span className="kin-ellis__count">
@@ -201,33 +221,44 @@ export function EllisSidebar({
       <div className="kin-ellis__materials" hidden={tab !== 'materials'}>
         {materials}
       </div>
-      <div className="kin-ellis__body" hidden={tab !== 'ellis'}>
-          {(edits.length > 0 || notes.length > 0 || applied.length > 0) && (
-            <div className="kin-ellis__suggestions">
-              {edits.map(s => (
-                <InlineDiff
-                  key={s.id}
-                  className="kin-ellis__diff"
-                  label={s.content ? `Kin · ${s.content}` : 'Suggested by Kin — K.'}
-                  original={s.selectedText ?? ''}
-                  suggested={s.suggestedText ?? ''}
-                  onDone={finalText => markApplied(s.id, s.content || 'Suggested edit', s.selectedText ?? '', finalText)}
-                />
-              ))}
-              {applied.map(a => (
-                <SavedRow key={a.id} title="Edit applied to your draft" detail={a.label} />
-              ))}
-              {notes.map(s => (
-                <div key={s.id} className="kin-note">
-                  <p className="kin-note__text">{s.content}</p>
-                  <button type="button" className="kin-note__dismiss" onClick={() => onDismissSuggestion(s.id)}>
-                    Dismiss
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
 
+      <div className="kin-ellis__notes" hidden={tab !== 'notes'}>
+        {(edits.length > 0 || notes.length > 0 || applied.length > 0) ? (
+          <div className="kin-ellis__suggestions kin-ellis__suggestions--page">
+            {edits.map(s => (
+              <InlineDiff
+                key={s.id}
+                className="kin-ellis__diff"
+                label={s.content ? `Kin · ${s.content}` : 'Suggested by Kin — K.'}
+                original={s.selectedText ?? ''}
+                suggested={s.suggestedText ?? ''}
+                onDone={finalText => markApplied(s.id, s.content || 'Suggested edit', s.selectedText ?? '', finalText)}
+              />
+            ))}
+            {applied.map(a => (
+              <SavedRow key={a.id} title="Edit applied to your draft" detail={a.label} />
+            ))}
+            {notes.map(s => (
+              <div key={s.id} className="kin-note">
+                <p className="kin-note__text">{s.content}</p>
+                <button type="button" className="kin-note__dismiss" onClick={() => onDismissSuggestion(s.id)}>
+                  Dismiss
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            className="kin-ellis__notes-empty"
+            bare
+            tall
+            title="No open notes"
+            text="When Kin leaves margin notes or suggested edits, they land here — leaving the chat free to think."
+          />
+        )}
+      </div>
+
+      <div className="kin-ellis__body" hidden={tab !== 'ellis'}>
           <div className="kin-ellis__thread" ref={threadRef}>
             <CommentThread
               ref={thread}

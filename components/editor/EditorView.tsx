@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { motion, useSpring, AnimatePresence } from 'framer-motion';
 import { Editor, type SelectionInfo } from './Editor';
-import { EllisSidebar, type EllisResult, type SendMessageOptions } from './EllisSidebar';
+import { EllisSidebar, type EllisResult, type EllisTab, type SendMessageOptions } from './EllisSidebar';
 import { AskKinFloat } from './AskKinFloat';
 import { MaterialsPanel } from './MaterialsPanel';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -50,8 +50,6 @@ const SIDEBAR_DEFAULT_LG = 400;
 const SIDEBAR_DEFAULT_XL = 440;
 const SIDEBAR_STORAGE_KEY = 'ellis-sidebar-width';
 const RUBBER_BAND_RESISTANCE = 0.3;
-const EDITOR_CARD_MAX = 760;
-const EDITOR_PANEL_GAP = 24;
 
 function getDefaultWidth(): number {
   if (typeof window === 'undefined') return SIDEBAR_DEFAULT_LG;
@@ -83,7 +81,7 @@ export function EditorView({ article }: EditorViewProps) {
   const [suggestions, setSuggestions] = useState(article.suggestions);
   const [materials, setMaterials] = useState(article.materials);
   const [isSaving, setIsSaving] = useState(false);
-  const [rightPanel, setRightPanel] = useState<'ellis' | 'materials'>('ellis');
+  const [rightPanel, setRightPanel] = useState<EllisTab>('ellis');
   const [showMobilePanel, setShowMobilePanel] = useState(false);
   const [sheetShown, setSheetShown] = useState(false);
   const [selection, setSelection] = useState<SelectionInfo | null>(null);
@@ -117,23 +115,19 @@ export function EditorView({ article }: EditorViewProps) {
   const [isHoveringHandle, setIsHoveringHandle] = useState(false);
   const [handleScale, setHandleScale] = useState(1);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const liveWidthRef = useRef(targetWidth);
 
-  const [viewportWidth, setViewportWidth] = useState(0);
-  useEffect(() => {
-    const onResize = () => setViewportWidth(window.innerWidth);
-    onResize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  const sideMargin =
-    viewportWidth >= 1024
-      ? Math.max(0, (viewportWidth - targetWidth - EDITOR_CARD_MAX - EDITOR_PANEL_GAP) / 2)
-      : 0;
-
-  const springWidth = useSpring(targetWidth, {
+  const springWidth = useSpring(SIDEBAR_DEFAULT_LG, {
     stiffness: reducedMotion ? 1000 : 400,
     damping: reducedMotion ? 100 : 35,
   });
+
+  const setSidebarWidth = useCallback((width: number, { jump = false }: { jump?: boolean } = {}) => {
+    liveWidthRef.current = width;
+    setTargetWidth(width);
+    if (jump) springWidth.jump(width);
+    else springWidth.set(width);
+  }, [springWidth]);
 
   const handleHeight = useSpring(isResizing ? 80 : 40, {
     stiffness: 400,
@@ -145,15 +139,12 @@ export function EditorView({ article }: EditorViewProps) {
     if (stored) {
       const width = parseInt(stored, 10);
       if (width >= SIDEBAR_MIN_WIDTH && width <= SIDEBAR_MAX_WIDTH) {
-        setTargetWidth(width);
-        springWidth.jump(width);
+        setSidebarWidth(width, { jump: true });
+        return;
       }
-    } else {
-      const defaultWidth = getDefaultWidth();
-      setTargetWidth(defaultWidth);
-      springWidth.jump(defaultWidth);
     }
-  }, [springWidth]);
+    setSidebarWidth(getDefaultWidth(), { jump: true });
+  }, [setSidebarWidth]);
 
   const calculateRubberBandWidth = useCallback((rawWidth: number): number => {
     if (rawWidth < SIDEBAR_MIN_WIDTH) {
@@ -171,54 +162,72 @@ export function EditorView({ article }: EditorViewProps) {
     return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width));
   }, []);
 
-  const handleResizeStart = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsResizing(true);
-    setHandleScale(1.15);
-    setTimeout(() => setHandleScale(1), 100);
-    resizeRef.current = {
-      startX: e.clientX,
-      startWidth: targetWidth,
-    };
-  }, [targetWidth]);
-
   const handleDoubleClick = useCallback(() => {
     const defaultWidth = getDefaultWidth();
-    setTargetWidth(defaultWidth);
+    setSidebarWidth(defaultWidth, { jump: true });
     localStorage.setItem(SIDEBAR_STORAGE_KEY, defaultWidth.toString());
-  }, []);
+  }, [setSidebarWidth]);
 
-  useEffect(() => {
-    if (!isResizing) return;
+  // Attach move/up on the gesture itself so the first pixels of a drag are not lost
+  // waiting for a React effect. Right sidebar: drag left widens, drag right narrows.
+  const handleResizePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.buttons !== 1) return;
+    e.preventDefault();
+    const target = e.currentTarget;
+    try {
+      if (typeof e.pointerId === 'number') target.setPointerCapture(e.pointerId);
+    } catch {
+      /* some environments reject capture; mouse listeners below still work */
+    }
+    setIsResizing(true);
+    setHandleScale(1.15);
+    window.setTimeout(() => setHandleScale(1), 100);
 
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!resizeRef.current) return;
-      const delta = resizeRef.current.startX - e.clientX;
-      const rawWidth = resizeRef.current.startWidth + delta;
-      const rubberBandedWidth = calculateRubberBandWidth(rawWidth);
-      setTargetWidth(rubberBandedWidth);
+    const startX = e.clientX;
+    const startWidth = liveWidthRef.current;
+    resizeRef.current = { startX, startWidth };
+
+    const previousCursor = document.body.style.cursor;
+    const previousUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const onMove = (ev: PointerEvent | MouseEvent) => {
+      const delta = startX - ev.clientX;
+      const rubberBandedWidth = calculateRubberBandWidth(startWidth + delta);
+      // Jump while dragging so the edge tracks the pointer 1:1
+      setSidebarWidth(rubberBandedWidth, { jump: true });
     };
 
-    const handleMouseUp = () => {
+    const onUp = (ev: PointerEvent | MouseEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      try {
+        if ('pointerId' in ev && typeof ev.pointerId === 'number') {
+          target.releasePointerCapture(ev.pointerId);
+        }
+      } catch {
+        /* already released */
+      }
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = previousUserSelect;
       setIsResizing(false);
-      const clampedWidth = clampWidth(targetWidth);
-      setTargetWidth(clampedWidth);
+      const clampedWidth = clampWidth(liveWidthRef.current);
+      setSidebarWidth(clampedWidth);
       localStorage.setItem(SIDEBAR_STORAGE_KEY, clampedWidth.toString());
       resizeRef.current = null;
     };
 
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-  }, [isResizing, targetWidth, calculateRubberBandWidth, clampWidth]);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    // Mouse fallbacks — Playwright and some browsers emit move/up as mouse events only
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }, [calculateRubberBandWidth, clampWidth, setSidebarWidth]);
 
   const wordCount = content.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
   const readTime = Math.max(1, Math.ceil(wordCount / 200));
@@ -371,22 +380,6 @@ export function EditorView({ article }: EditorViewProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const handleAcceptSuggestion = useCallback(async (id: string) => {
-    const suggestion = suggestions.find(s => s.id === id);
-    if (!suggestion) return;
-
-    if (!suggestion.selectedText || !suggestion.suggestedText) return;
-    const newContent = content.replace(suggestion.selectedText, suggestion.suggestedText);
-    setContent(newContent);
-    setSuggestions(prev => prev.filter(s => s.id !== id));
-    
-    const config = getConfig();
-    if (config) {
-      await updateSuggestionStatus(config, article.id, id, 'accepted');
-      await saveArticle({ content: newContent });
-    }
-  }, [article.id, content, suggestions, saveArticle]);
-
   const handleRejectSuggestion = useCallback(async (id: string) => {
     setSuggestions(prev => prev.filter(s => s.id !== id));
     const config = getConfig();
@@ -394,17 +387,6 @@ export function EditorView({ article }: EditorViewProps) {
       await updateSuggestionStatus(config, article.id, id, 'rejected');
     }
   }, [article.id]);
-
-  const handleRejectAll = useCallback(async () => {
-    const pendingIds = suggestions.filter(s => s.status === 'pending').map(s => s.id);
-    setSuggestions([]);
-    const config = getConfig();
-    if (config) {
-      for (const id of pendingIds) {
-        await updateSuggestionStatus(config, article.id, id, 'rejected');
-      }
-    }
-  }, [article.id, suggestions]);
 
   const handleSuggestionDone = useCallback(async (id: string, finalText: string) => {
     const suggestion = suggestions.find(s => s.id === id);
@@ -446,8 +428,6 @@ export function EditorView({ article }: EditorViewProps) {
       year: 'numeric',
     });
   };
-
-  const currentStatus = STATUS_OPTIONS.find(s => s.value === status) || STATUS_OPTIONS[0];
 
   const sidebarProps = {
     messages,
@@ -531,6 +511,48 @@ export function EditorView({ article }: EditorViewProps) {
                 pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
               />
             </div>
+
+            <section className="kin-editor-meta" aria-label="Details">
+              <div className="kin-editor-meta__row">
+                <label className="kin-editor-meta__field">
+                  <span className="kin-editor-meta__label">
+                    <span className="kin-status-dot" data-status={status} aria-hidden="true" />
+                    Status
+                  </span>
+                  <select
+                    value={status}
+                    onChange={(e) => handleStatusChange(e.target.value)}
+                    className="kin-editor-meta__select"
+                  >
+                    {STATUS_OPTIONS.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="kin-editor-meta__stat">
+                  <Hash className="w-3.5 h-3.5" aria-hidden />
+                  <SubtleNumber value={wordCount} />
+                  <span className="kin-editor-meta__unit">words</span>
+                </div>
+                <div className="kin-editor-meta__stat">
+                  <Clock className="w-3.5 h-3.5" aria-hidden />
+                  {readTime} min
+                </div>
+                <div className="kin-editor-meta__stat kin-editor-meta__stat--grow">
+                  <Calendar className="w-3.5 h-3.5" aria-hidden />
+                  {formatDate(article.updatedAt)}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="kin-editor-meta__delete"
+                  aria-label="Delete draft"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              </div>
+            </section>
           </div>
         </div>
       </div>
@@ -549,15 +571,17 @@ export function EditorView({ article }: EditorViewProps) {
         style={{ 
           width: springWidth,
           flexShrink: 0,
-          marginRight: sideMargin,
         }}
       >
         <div
-          className="absolute left-0 top-0 bottom-0 w-4 cursor-col-resize z-10 flex items-center justify-start"
-          onMouseDown={handleResizeStart}
+          className="absolute left-0 top-0 bottom-0 w-4 cursor-col-resize z-20 flex items-center justify-start touch-none"
+          onPointerDown={handleResizePointerDown}
           onMouseEnter={() => setIsHoveringHandle(true)}
           onMouseLeave={() => !isResizing && setIsHoveringHandle(false)}
           onDoubleClick={handleDoubleClick}
+          aria-label="Resize sidebar"
+          role="separator"
+          aria-orientation="vertical"
         >
           <motion.div 
             className="rounded-full"
@@ -580,36 +604,6 @@ export function EditorView({ article }: EditorViewProps) {
         <div className="kin-surface flex-1 min-h-0">
           <EllisSidebar {...sidebarProps} />
         </div>
-
-        <section className="kin-surface kin-details" aria-label="Details">
-          <h4 className="kin-details__title">Details</h4>
-          <dl className="kin-details__rows">
-            <DetailRow icon={<span className="kin-status-dot" data-status={status} aria-hidden="true" />} label="Status">
-              <select
-                value={status}
-                onChange={(e) => handleStatusChange(e.target.value)}
-                className="kin-details__select"
-              >
-                {STATUS_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </DetailRow>
-            <DetailRow icon={<Hash className="w-4 h-4" />} label="Words">
-              <SubtleNumber value={wordCount} />
-            </DetailRow>
-            <DetailRow icon={<Clock className="w-4 h-4" />} label="Read">
-              {readTime} min
-            </DetailRow>
-            <DetailRow icon={<Calendar className="w-4 h-4" />} label="Updated">
-              {formatDate(article.updatedAt)}
-            </DetailRow>
-          </dl>
-          <button type="button" onClick={() => setConfirmDelete(true)} className="kin-details__delete">
-            <Trash2 className="w-4 h-4" />
-            Delete draft
-          </button>
-        </section>
       </motion.aside>
 
       <div
@@ -624,6 +618,13 @@ export function EditorView({ article }: EditorViewProps) {
         >
           <Paperclip className="w-4 h-4" />
           Materials
+        </button>
+        <button
+          type="button"
+          className="kin-dock__btn"
+          onClick={() => { setRightPanel('notes'); setShowMobilePanel(true); }}
+        >
+          Notes
         </button>
         <button
           type="button"
@@ -666,22 +667,3 @@ export function EditorView({ article }: EditorViewProps) {
   );
 }
 
-function DetailRow({ 
-  icon, 
-  label, 
-  children 
-}: { 
-  icon: React.ReactNode; 
-  label: string; 
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="kin-details__row">
-      <dt className="kin-details__label">
-        <span className="kin-details__icon">{icon}</span>
-        {label}
-      </dt>
-      <dd className="kin-details__value">{children}</dd>
-    </div>
-  );
-}

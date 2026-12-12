@@ -8,6 +8,8 @@
  *   ?demo=bar      — floating Ask Kin selection bar
  *   ?demo=card     — expanded Ask Kin card
  *   ?demo=sidebar  — sidebar with quoted passage chip + quoted message
+ *   ?demo=notes    — Notes tab with a pending margin note
+ *   ?demo=materials — Materials tab with long source titles (overflow check)
  */
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
@@ -26,13 +28,69 @@ const SAMPLE_CONTENT = `<p>Every draft begins as a conversation with yourself. T
 
 const FIXED_DATE = new Date('2026-12-12T12:00:00.000Z');
 
+const SAMPLE_MATERIALS: Material[] = [
+  {
+    id: 'mat-1',
+    articleId: 'preview-ask-kin',
+    type: 'source',
+    title: 'Verified 2026 builds (GitHub, iniabiodun) — Cursor cloud agent environment notes',
+    content:
+      'A running list of verified environment builds for Kin: Node 22, Playwright browsers, and the affectUI clean primitives vendored under components/ui. Keep titles long so the Materials list proves it never scrolls sideways.',
+    url: 'https://github.com/iniabiodun/kin',
+    createdAt: FIXED_DATE,
+    updatedAt: FIXED_DATE,
+  },
+  {
+    id: 'mat-2',
+    articleId: 'preview-ask-kin',
+    type: 'source',
+    title: 'Granola: Palmwine Wireless, Near Futures podcast — transcript excerpts on audience of one',
+    content:
+      'Notes from the Near Futures conversation: writing for an audience of one, software that stays private, and the difference between a journal and a product. Use this as texture, not as a quote dump.',
+    createdAt: FIXED_DATE,
+    updatedAt: FIXED_DATE,
+  },
+  {
+    id: 'mat-3',
+    articleId: 'preview-ask-kin',
+    type: 'note',
+    title: 'Opening pressure — keep the turn, cut the throat-clearing',
+    content:
+      'The second sentence earns the first. Prefer a sharp turn over a polished preamble. Ask Kin only after the line already feels almost right.',
+    createdAt: FIXED_DATE,
+    updatedAt: FIXED_DATE,
+  },
+  {
+    id: 'mat-4',
+    articleId: 'preview-ask-kin',
+    type: 'style-guide',
+    title: 'Kin cotton-paper world: #FAF9F6, #F3EFE7, #E24A1D, Geist Sans / Serif / Mono',
+    content:
+      'Surfaces stay warm and quiet. Accent is red-pencil, never purple glow. Cards are paper slips; no dashboard chrome in the hero or the margin.',
+    createdAt: FIXED_DATE,
+    updatedAt: FIXED_DATE,
+  },
+];
+
+const SAMPLE_SUGGESTIONS: Suggestion[] = [
+  {
+    id: 'sug-1',
+    articleId: 'preview-ask-kin',
+    type: 'comment',
+    content: 'This opening still performs a little — can the first sentence arrive already mid-thought?',
+    status: 'pending',
+    createdAt: FIXED_DATE,
+    source: 'kin',
+  },
+];
+
 const sampleArticle: Draft & {
   brainstormMessages: BrainstormMessage[];
   suggestions: Suggestion[];
   materials: Material[];
 } = {
   id: 'preview-ask-kin',
-  title: 'The margin is a place to think',
+  title: 'Software for an audience of one.',
   content: SAMPLE_CONTENT,
   status: 'drafting',
   wordCount: 78,
@@ -53,16 +111,15 @@ const sampleArticle: Draft & {
       articleId: 'preview-ask-kin',
       role: 'assistant',
       content:
-        'Yes — the second sentence earns the first. Keep the turn; trim the throat-clearing before it.',
+        'Yes — the second sentence earns the first. Keep the turn; trim the throat-clearing before it. — K.',
       createdAt: FIXED_DATE,
     },
   ],
-  suggestions: [],
-  materials: [],
+  suggestions: SAMPLE_SUGGESTIONS,
+  materials: SAMPLE_MATERIALS,
 };
 
 function mockSelection(): SelectionAnchor {
-  // Anchor near mid-page in the draft area for a clear desktop screenshot
   const rect = new DOMRect(Math.max(120, window.innerWidth / 2 - 280), 280, 420, 48);
   return {
     text: SAMPLE_PASSAGE,
@@ -85,8 +142,8 @@ function DemoOverlay({ mode }: { mode: 'bar' | 'card' | 'sidebar' }) {
   if (mode === 'sidebar') {
     return (
       <div className="fixed inset-0 z-[70] flex" style={{ background: 'var(--kin-cotton)' }}>
-        <div className="flex-1 p-10 overflow-hidden">
-          <h1 className="kin-title mb-4">The margin is a place to think</h1>
+        <div className="flex-1 p-10 overflow-hidden min-w-0">
+          <h1 className="kin-title mb-4">Software for an audience of one.</h1>
           <div className="panel p-8 max-w-[760px]">
             <p className="prose-editor mb-4">
               Every draft begins as a conversation with yourself. The first paragraph is usually too careful — polished before it has anything to say.
@@ -99,7 +156,7 @@ function DemoOverlay({ mode }: { mode: 'bar' | 'card' | 'sidebar' }) {
             </p>
           </div>
         </div>
-        <aside className="w-[400px] shrink-0 h-full border-l" style={{ borderColor: 'var(--kin-line)', background: 'var(--kin-panel)' }}>
+        <aside className="w-[400px] shrink-0 h-full border-l min-w-0" style={{ borderColor: 'var(--kin-line)', background: 'var(--kin-panel)' }}>
           <EllisSidebar
             messages={sampleArticle.brainstormMessages}
             suggestions={[]}
@@ -145,22 +202,40 @@ function DemoOverlay({ mode }: { mode: 'bar' | 'card' | 'sidebar' }) {
   );
 }
 
+/** Forces the sidebar tab after EditorView mounts (for materials/notes screenshots). */
+function TabDemo({ tab }: { tab: 'materials' | 'notes' }) {
+  useEffect(() => {
+    const click = () => {
+      const buttons = Array.from(document.querySelectorAll<HTMLElement>('[role="tab"], .t-tabs button, .kin-seg__item'));
+      const target = buttons.find(b => (b.textContent || '').toLowerCase().includes(tab === 'notes' ? 'notes' : 'materials'));
+      target?.click();
+    };
+    const t1 = window.setTimeout(click, 120);
+    const t2 = window.setTimeout(click, 400);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [tab]);
+  return null;
+}
+
 function PreviewInner() {
   const params = useSearchParams();
   const demo = params.get('demo');
   const mode = useMemo(() => {
-    if (demo === 'bar' || demo === 'card' || demo === 'sidebar') return demo;
+    if (demo === 'bar' || demo === 'card' || demo === 'sidebar' || demo === 'notes' || demo === 'materials') {
+      return demo;
+    }
     return null;
   }, [demo]);
 
-  // Client-only: avoids SSR/client Date and selection-rect hydration mismatches in demos
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   if (!ready) {
     return <div className="min-h-screen" style={{ background: 'var(--kin-cotton)' }} />;
   }
 
-  // Sidebar demo is a purpose-built composition; card/bar overlay the live editor
   if (mode === 'sidebar') {
     return <DemoOverlay mode="sidebar" />;
   }
@@ -168,7 +243,8 @@ function PreviewInner() {
   return (
     <>
       <EditorView article={sampleArticle} />
-      {mode && <DemoOverlay mode={mode} />}
+      {(mode === 'bar' || mode === 'card') && <DemoOverlay mode={mode} />}
+      {(mode === 'materials' || mode === 'notes') && <TabDemo tab={mode} />}
     </>
   );
 }
