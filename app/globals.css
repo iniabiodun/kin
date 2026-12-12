@@ -599,6 +599,8 @@ h1, h2, h3,
   overflow-y: auto;
   padding: 0 var(--kin-s2) var(--kin-s2);
   min-width: 0;
+  align-content: start;
+  align-items: stretch;
 }
 .kin-ellis__notes-empty {
   margin: var(--kin-s2);
@@ -617,12 +619,19 @@ h1, h2, h3,
   --aui-radius-lg: var(--taste-radius);
   --aui-font: var(--taste-sans);
   --aui-shadow-card: inset 0 0 0 1px var(--taste-line);
+  --ui-crdc-pad: 14px;
   min-width: 0;
   width: 100%;
+  height: auto !important;
+  max-height: none;
+  flex: 0 0 auto !important;
+  align-self: start;
+  gap: 8px !important;
 }
 .kin-note__body {
   min-width: 0;
   padding: 0 !important;
+  flex: none !important;
 }
 .kin-note__text {
   margin: 0;
