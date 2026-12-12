@@ -7,6 +7,7 @@ import { motion, useSpring, useMotionValue, useTransform } from 'framer-motion';
 import { Search, ChevronRight } from 'lucide-react';
 import { KinNav } from './WritingDesk';
 import type { Draft } from '@/lib/github-store';
+import { shelfCues } from '@/lib/sounds';
 
 interface ShelfProps {
   articles: Draft[];
@@ -74,6 +75,7 @@ export function Shelf({ articles }: ShelfProps) {
     if (item.id.startsWith('sample-')) {
       return;
     }
+    shelfCues.selectCover();
     void slideNavigate(router, `/editor/?id=${item.id}`, pathname);
   }, [router, pathname]);
 

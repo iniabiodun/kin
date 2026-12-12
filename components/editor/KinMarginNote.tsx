@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { marginNoteCues } from '@/lib/sounds';
 
 interface KinMarginNoteProps {
   id: string;
@@ -12,6 +13,20 @@ interface KinMarginNoteProps {
 }
 
 export function KinMarginNote({ id, text, paragraphTop = 0, onKeep, onDismiss }: KinMarginNoteProps) {
+  useEffect(() => {
+    marginNoteCues.appear();
+  }, []);
+
+  const handleKeep = useCallback(() => {
+    marginNoteCues.keep();
+    onKeep();
+  }, [onKeep]);
+
+  const handleDismiss = useCallback(() => {
+    marginNoteCues.dismiss();
+    onDismiss();
+  }, [onDismiss]);
+
   return (
     <motion.div
       className="kin-margin-note"
@@ -24,10 +39,10 @@ export function KinMarginNote({ id, text, paragraphTop = 0, onKeep, onDismiss }:
       <p className="kin-margin-note__text">{text}</p>
       <p className="kin-margin-note__sig">— K.</p>
       <div className="kin-margin-note__actions">
-        <button onClick={onKeep} className="kin-margin-note__action kin-margin-note__action--keep">
+        <button onClick={handleKeep} className="kin-margin-note__action kin-margin-note__action--keep">
           Keep this
         </button>
-        <button onClick={onDismiss} className="kin-margin-note__action kin-margin-note__action--dismiss">
+        <button onClick={handleDismiss} className="kin-margin-note__action kin-margin-note__action--dismiss">
           Let it go
         </button>
       </div>

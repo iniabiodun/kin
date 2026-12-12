@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Save, RotateCcw, BookOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Save, RotateCcw, BookOpen, Volume2, VolumeX } from 'lucide-react';
+import { isSoundsEnabled, setSoundsEnabled, settingsCues } from '@/lib/sounds';
 
 const DEFAULT_VOICE_GUIDE = `You are Ellis, a thoughtful writing partner. Your role is to help Ini discover and develop her ideas through conversation. Ask questions that illuminate, offer perspectives that expand, and suggest angles she might not have considered. You are curious, supportive, and genuinely interested in helping her find what she thinks. Keep responses conversational and focused. When she's stuck, ask questions rather than providing answers. When she has a direction, help her explore it more deeply.`;
 
@@ -16,6 +17,20 @@ export function SettingsView({ initialVoiceGuide }: SettingsViewProps) {
   const [voiceGuide, setVoiceGuide] = useState(initialVoiceGuide);
   const [isSaving, setIsSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
+  const [soundsOn, setSoundsOn] = useState(true);
+
+  useEffect(() => {
+    setSoundsOn(isSoundsEnabled());
+  }, []);
+
+  const handleSoundsToggle = useCallback(() => {
+    const newValue = !soundsOn;
+    setSoundsOn(newValue);
+    setSoundsEnabled(newValue);
+    if (newValue) {
+      settingsCues.confirmSoundsOn();
+    }
+  }, [soundsOn]);
 
   const save = useCallback(async () => {
     setIsSaving(true);
@@ -137,6 +152,53 @@ export function SettingsView({ initialVoiceGuide }: SettingsViewProps) {
                 lineHeight: 1.6
               }}
             />
+          </div>
+        </div>
+
+        {/* Sounds toggle card */}
+        <div className="panel mt-6">
+          <div className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-start gap-3">
+                <div 
+                  className="w-10 h-10 flex items-center justify-center"
+                  style={{ background: 'var(--bg-canvas)', border: '1px solid var(--taste-line)', borderRadius: 'var(--taste-radius)' }}
+                >
+                  {soundsOn ? (
+                    <Volume2 className="w-5 h-5" style={{ color: 'var(--text-secondary)' }} />
+                  ) : (
+                    <VolumeX className="w-5 h-5" style={{ color: 'var(--text-tertiary)' }} />
+                  )}
+                </div>
+                <div>
+                  <h2 className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                    Sounds
+                  </h2>
+                  <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                    Subtle audio cues for interactions
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={soundsOn}
+                onClick={handleSoundsToggle}
+                className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                style={{
+                  backgroundColor: soundsOn ? '#E24A1D' : 'var(--border-subtle)',
+                }}
+              >
+                <span
+                  className="pointer-events-none inline-block h-5 w-5 transform rounded-full shadow-sm ring-0 transition duration-200 ease-in-out"
+                  style={{
+                    backgroundColor: 'var(--kin-cotton, #FAF9F6)',
+                    transform: soundsOn ? 'translateX(1.25rem)' : 'translateX(0.125rem)',
+                    marginTop: '0.125rem',
+                  }}
+                />
+              </button>
+            </div>
           </div>
         </div>
 

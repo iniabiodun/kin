@@ -6,7 +6,7 @@
  */
 
 import { getConfig, getSettings, DEFAULT_VOICE_GUIDE, type BrainstormMessage } from './github-store';
-import { play } from 'cuelume';
+import { cues } from './sounds';
 
 export class EllisUnavailableError extends Error {
   constructor(message: string) {
@@ -203,11 +203,4 @@ export async function streamEllis(
   }
 }
 
-/** Cuelume cues for Ellis, kept quiet. */
-export const cues = {
-  send: () => play('tap', { emphasis: 'subtle', volume: 0.6 }),
-  reply: () => play('ready', { emphasis: 'subtle', volume: 0.5 }),
-  unavailable: () => play('error', { emphasis: 'subtle', volume: 0.5 }),
-};
-
-export { countWords };
+export { cues, countWords };
