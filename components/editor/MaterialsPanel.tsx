@@ -149,8 +149,7 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
             className="kin-materials__empty"
             bare
             tall
-            title="Nothing saved yet"
-            text="Keep research, notes and style guides here. Kin reads everything you add."
+            title="No materials"
             icon={<BookOpen className="w-5 h-5" />}
             action={addActions}
           />
@@ -159,7 +158,7 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
         {showAddNote && (
           <div className="kin-materials__form">
             <p className="kin-materials__form-title">New note</p>
-            <label htmlFor="kin-note-title" className="kin-label">Note title</label>
+            <label htmlFor="kin-note-title" className="kin-label">Title</label>
             <input
               id="kin-note-title"
               type="text"
@@ -168,7 +167,7 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
               autoFocus
               className="kin-input"
             />
-            <label htmlFor="kin-note-body" className="kin-label">Note</label>
+            <label htmlFor="kin-note-body" className="kin-label">Body</label>
             <textarea
               id="kin-note-body"
               value={noteContent}

@@ -63,7 +63,7 @@ export function Editor({ content, onChange, onSelectionChange, pinnedRange = nul
         heading: { levels: [1, 2, 3] },
       }),
       Placeholder.configure({
-        placeholder: 'Start writing...',
+        placeholder: 'Start writing',
         emptyEditorClass: 'is-editor-empty',
       }),
       Typography,

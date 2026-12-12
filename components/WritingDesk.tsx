@@ -108,9 +108,9 @@ export function WritingDesk({ articles, userName = 'Ini' }: WritingDeskProps) {
 
         <p className="kin-desk__context">
           {latestDraft ? (
-            <>You left &lsquo;{latestDraft.title}&rsquo; at {latestDraft.wordCount.toLocaleString()} words.</>
+            <>&lsquo;{latestDraft.title}&rsquo; · {latestDraft.wordCount.toLocaleString()} words</>
           ) : (
-            <>Start your first page, or ask Kin for help finding the idea.</>
+            <>Start a page, or ask Kin.</>
           )}
         </p>
 

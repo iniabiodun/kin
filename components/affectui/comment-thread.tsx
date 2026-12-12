@@ -524,6 +524,8 @@ const css = /* css */ `
   max-height: var(--ui-ct-max-height, 340px);
   padding: 16px 18px 18px;
   overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
   scrollbar-width: thin;
 }
 /* Each message builds up piece by piece: name row, text, status – the assistant's first reply a beat later */

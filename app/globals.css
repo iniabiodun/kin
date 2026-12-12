@@ -3,40 +3,68 @@
 @tailwind utilities;
 
 :root {
-  /* ---- Kin Typography System (strict font discipline!) ---- */
-  /* Nanum Pen Script: warm personal kicker - clean upright handwriting, NOT cursive */
-  --font-kicker: 'Nanum Pen Script', cursive;
-  /* Geist Serif: editorial headlines and reading prose */
+  /* ---- Kin Typography — Serif titles only; Sans body + chrome ---- */
   --font-serif: var(--font-geist-serif), Georgia, 'Times New Roman', serif;
-  /* Geist Sans: crisp UI labels and action rows */
   --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  /* Geist Mono: typewriter metadata (issue numbers, word counts, dates) */
-  --font-mono: var(--font-geist-mono), ui-monospace, 'SF Mono', monospace;
+  --font-kicker: var(--font-sans);
+  --font-mono: var(--font-sans);
 
-  /* ---- Kin Cotton Paper Palette (high-end warm-white, NO yellowed staining) ---- */
-  --kin-cotton: #FAF9F6;        /* Bright clean cotton rag paper */
-  --kin-cotton-warm: #F7F7F4;   /* Slightly warmer variant */
-  --kin-cotton-desk: #F3EFE7;   /* Warm desk / recessed well tone */
-  --kin-panel: #F5F4F0;         /* Panel surface */
-  --kin-ink: #26251E;           /* Warm espresso ink */
-  --kin-ink-soft: rgba(38, 37, 30, 0.64);
-  --kin-line: rgba(38, 37, 30, 0.12);  /* 1px hairline borders */
-  /* True retina hairlines — warm cotton blend, never cold grey (@eeftp / @guerriero_se) */
+  /* ---- Exact ElevenLabs extract-taste paper neutrals ---- */
+  --kin-cotton: #FDFCFC;        /* Ground / main canvas */
+  --kin-cotton-warm: #F5F3F1;   /* Recessed wells */
+  --kin-cotton-desk: #F5F3F1;   /* Folio shell / rail wells */
+  --kin-panel: #FDFCFC;         /* Open Paper canvas / elevated paper */
+  --kin-surface-white: #FDFCFC;
+  --kin-rail-well: #F5F3F1;     /* Left rail & recessed panels */
+  --kin-ink: #0A0A0A;           /* Primary ink */
+  --kin-ink-soft: #777169;      /* Secondary ink */
+  --kin-line: #E5E5E5;          /* Measured border */
   --kin-hairline: 1px;
-  --kin-hairline-color: rgba(60, 50, 35, 0.07);
-  --kin-hairline-soft: rgba(60, 50, 35, 0.065);
-  --kin-hairline-strong: rgba(60, 50, 35, 0.08);
-  /* Whisper top-lit sheen for interactive controls (@ludvigrask_) */
-  --kin-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 100%);
-  /* Soft recessed-folio sheet lift (@shedsgns) — whisper multi-stop, not muddy */
-  --kin-folio-sheet-shadow:
-    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
-    0 1px 1px rgba(60, 50, 35, 0.025),
-    0 6px 16px rgba(60, 50, 35, 0.035),
-    0 16px 36px rgba(60, 50, 35, 0.025);
-  --kin-red-pencil: #E24A1D;    /* Red-pencil accent for Kin's margin notes */
-  --kin-red-pencil-alt: #F54E00;
-  --kin-radius: 4px;
+  --kin-hairline-color: #E5E5E5;
+  --kin-hairline-soft: rgba(0, 0, 0, 0.07);
+  --kin-hairline-strong: rgba(0, 0, 0, 0.125);
+  --kin-sheen: none;
+  /* Three strict depth levels — NO heavy obvious shadows */
+  --kin-elev-flat: none;
+  --kin-elev-lift:
+    0 0 0 0.5px rgba(0, 0, 0, 0.125),
+    0 1px 1px rgba(0, 0, 0, 0.04),
+    0 2px 4px rgba(0, 0, 0, 0.04);
+  --kin-elev-btn: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --kin-elev-float:
+    0 0 0 1px rgba(0, 0, 0, 0.06),
+    0 4px 8px -2px rgba(0, 0, 0, 0.06),
+    0 16px 40px -8px rgba(0, 0, 0, 0.14);
+  --kin-elev-card: var(--kin-elev-lift);
+  --kin-elev-modal: var(--kin-elev-float);
+  --kin-folio-sheet-veil: var(--kin-panel);
+  --kin-folio-sheet-shadow: var(--kin-elev-lift);
+  --kin-red-pencil: #E24A1D;    /* Active tab underline / tiny mark only */
+  --kin-red-pencil-alt: #E24A1D;
+  /* Exact radius ladder */
+  --kin-radius-control: 8px;    /* controls & rows */
+  --kin-radius-inner: 10px;     /* inputs / callouts */
+  --kin-radius-outer: 14px;     /* modals & floating composer */
+  --kin-radius-badge: 8px;
+  --kin-radius-pill: 9999px;    /* pills + circular send only */
+  --kin-radius: var(--kin-radius-control);
+  --kin-companion-tint: #F5F3F1;
+  --kin-measure-max: 720px;
+
+  /* affectUI theme bridge — preserve real component shadows/radii */
+  --aui-surface: #FDFCFC;
+  --aui-ink: #0A0A0A;
+  --aui-muted: #777169;
+  --aui-border: rgba(0, 0, 0, 0.07);
+  --aui-border-strong: rgba(0, 0, 0, 0.125);
+  --aui-primary: #171717;
+  --aui-on-primary: #FAFAFA;
+  --aui-radius: 8px;
+  --aui-radius-lg: 10px;
+  --aui-radius-full: 9999px;
+  --aui-shadow-card: var(--kin-elev-lift);
+  --aui-font: var(--font-sans);
+  --aui-focus: color-mix(in srgb, var(--kin-red-pencil) 55%, transparent);
 
   /* Legacy mappings for compatibility */
   --taste-ground: var(--kin-cotton);
@@ -49,14 +77,11 @@
   --taste-sans: var(--font-sans);
   --taste-mono: var(--font-mono);
   --taste-ease: cubic-bezier(0.4, 0, 0.2, 1);
-  /* Spec states for the charcoal primary action */
-  --taste-ink-hover: #3c3b34;
-  --taste-ink-active: #4f4e47;
-  --taste-framing: #d9d5cf;
-  /* Secondary text at 64% ink so small text keeps 4.5:1 (the spec's 60% measures 4.0:1 on #f2f1ed) */
-  --taste-ink-text: rgba(38, 37, 30, 0.64);
-  /* Floating surfaces: the spec's window shadow */
-  --taste-float: 0 28px 70px rgba(0, 0, 0, 0.2);
+  --taste-ink-hover: #2a2a2a;
+  --taste-ink-active: #0A0A0A;
+  --taste-framing: #E5E5E5;
+  --taste-ink-text: #777169;
+  --taste-float: var(--kin-elev-float);
 
   /* Kin's own names, pointed at the spec */
   --bg-canvas: var(--taste-ground);
@@ -72,11 +97,11 @@
   --accent-green-light: var(--taste-panel);
   --accent-green-hover: var(--taste-ink-hover);
 
-  /* Primary actions are charcoal pills */
-  --cta: var(--taste-ink);
-  --cta-hover: var(--taste-ink-hover);
-  --cta-active: var(--taste-ink-active);
-  --cta-ink: var(--taste-ground);
+  /* Primary actions — solid near-black with paper-ink-on-dark label */
+  --cta: #171717;
+  --cta-hover: #2a2a2a;
+  --cta-active: #0A0A0A;
+  --cta-ink: #FAFAFA;
 
   /* Status: the spec has no status colours, so status uses its ink scale (see .kin-status-dot) */
   --status-idea: var(--taste-framing);
@@ -116,12 +141,16 @@ html {
   letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 
 body {
   background: var(--bg-canvas);
   color: var(--text-primary);
   min-height: 100vh;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 
 a, time {
@@ -388,16 +417,17 @@ h1, h2, h3,
   margin-left: 8px;
 }
 
-/* Editor prose - body in Geist Sans, headings in Geist Serif */
+/* Editor prose — Sans body; Serif only for draft headings */
 .prose-editor {
   font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.65;
+  font-size: 17px;
+  line-height: 1.7;
   color: var(--text-primary);
 }
 
 .prose-editor p {
   margin-bottom: 1em;
+  font-family: var(--font-sans);
 }
 
 .prose-editor h1 {
@@ -495,10 +525,8 @@ h1, h2, h3,
   --kin-s2: 12px;
   --kin-s3: 20px;
   --kin-s4: 24px;
-  --kin-radius: var(--taste-radius);
-  /* Where text starts inside a surface: body inset + card padding (12 + 18) */
+  /* Preserve concentric radius tokens from the primary :root block */
   --kin-inset: calc(var(--kin-s2) + var(--kin-s3));
-  --kin-radius-inner: var(--taste-radius);
   --kin-soft: var(--taste-ground);
   --kin-ease: var(--taste-ease);
 }
@@ -508,9 +536,8 @@ h1, h2, h3,
   gap: 0;
   min-width: 0;
   overflow-x: hidden;
-  /* Whisper-faint inner-edge hairline where sidebar meets writing area (@JaceThings) */
-  border-left: var(--kin-hairline) solid var(--kin-hairline-soft);
-  background: color-mix(in srgb, var(--kin-cotton) 92%, var(--kin-cotton-desk));
+  border-left: 1px solid rgba(0, 0, 0, 0.08);
+  background: transparent;
 }
 .kin-aside__body {
   display: flex;
@@ -530,42 +557,54 @@ h1, h2, h3,
   border-radius: var(--kin-radius);
 }
 
-/* Left Details margin rail — book margin, frameless */
+/* Left Details rail — compact ElevenLabs-style sidebar chrome */
 .kin-rail {
   flex: none;
-  width: 212px;
+  width: 208px;
   min-width: 200px;
   max-width: 220px;
-  padding: 88px 20px 32px 28px;
+  padding: 56px 14px 24px 16px;
   box-sizing: border-box;
-  min-height: 100vh;
-  position: sticky;
-  top: 0;
-  align-self: flex-start;
+  min-height: 0;
+  height: 100%;
+  align-self: stretch;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  border-right: 1px solid var(--kin-hairline-color);
+  background: transparent;
 }
 .kin-rail__inner {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 6px;
   max-width: 100%;
 }
 .kin-rail__kicker {
-  margin: 0;
-  font: 500 10px/1 var(--font-sans);
-  letter-spacing: 0.12em;
+  margin: 0 0 8px;
+  padding: 0 8px;
+  font: 600 11px/1 var(--font-sans);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--kin-ink-soft);
 }
 .kin-rail__block {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--kin-radius-control);
+  transition: background-color 140ms var(--kin-ease);
+}
+.kin-rail__block:hover {
+  background: rgba(0, 0, 0, 0.045);
 }
 .kin-rail__label {
-  font: 500 10px/1 var(--font-sans);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font: 500 11px/1 var(--font-sans);
+  letter-spacing: 0.02em;
+  text-transform: none;
   color: var(--kin-ink-soft);
 }
 .kin-rail__status {
@@ -587,7 +626,8 @@ h1, h2, h3,
 }
 .kin-rail__value {
   margin: 0;
-  font: 400 13px/1.35 var(--font-mono);
+  font: 500 13px/1.35 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   color: var(--kin-ink);
   letter-spacing: 0;
 }
@@ -595,16 +635,20 @@ h1, h2, h3,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
-  padding: 0;
+  margin-top: 10px;
+  padding: 8px 10px;
   border: 0;
+  border-radius: var(--kin-radius-control);
   background: transparent;
-  font: 400 12.5px/1 var(--font-sans);
+  font: 500 12.5px/1 var(--font-sans);
   color: var(--kin-ink-soft);
   cursor: pointer;
-  transition: color 160ms var(--kin-ease);
+  transition: color 140ms var(--kin-ease), background-color 140ms var(--kin-ease);
 }
-.kin-rail__delete:hover { color: #B42318; }
+.kin-rail__delete:hover {
+  color: #B42318;
+  background: rgba(180, 35, 24, 0.06);
+}
 
 .kin-ellis {
   --aui-font: var(--font-sans);
@@ -638,7 +682,7 @@ h1, h2, h3,
   width: 32px;
   height: 32px;
   margin: 0 calc(var(--kin-s1) * -1) 0 auto;
-  border-radius: 999px;
+  border-radius: var(--kin-radius-control);
   color: var(--text-secondary);
   transition: background-color 160ms var(--kin-ease);
 }
@@ -650,13 +694,13 @@ h1, h2, h3,
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: var(--kin-radius-control);
   background: var(--kin-soft);
 }
 .kin-seg__item {
   height: 28px;
   padding: 0 var(--kin-s2);
-  border-radius: 999px;
+  border-radius: calc(var(--kin-radius-control) - 1px);
   font-size: 13px;
   font-weight: 500;
   color: var(--text-secondary);
@@ -689,6 +733,8 @@ h1, h2, h3,
 .kin-ellis__notes {
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 .kin-ellis__tab-label { display: inline-flex; align-items: baseline; gap: 0; }
 .kin-ellis__tab-count { font-variant-numeric: tabular-nums; opacity: 0.72; }
@@ -699,11 +745,15 @@ h1, h2, h3,
   flex: none;
   max-height: 50%;
   overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 .kin-ellis__suggestions--page {
   max-height: none;
   flex: 1 1 auto;
   overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
   padding: 0 var(--kin-s2) var(--kin-s2);
   min-width: 0;
   align-content: start;
@@ -822,26 +872,28 @@ h1, h2, h3,
 .kin-ellis .ui-ct__text { margin-top: var(--kin-s1); font-size: 14px; line-height: 22px; }
 .kin-ellis .ui-ct__avatar--initials { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
 .kin-ellis .ui-ct__name { font-size: 13.5px; }
-/* Sleek low-profile composer — soft pill + tonal fill (no 0.5px on pills — @mattstromawn) */
+/* Floating composer — ElevenLabs float depth (composer ONLY) */
 .kin-ellis .ui-ct__composer {
   flex: none;
-  margin: 4px 14px 16px;
-  padding: 6px 6px 6px 14px;
+  margin: 8px 14px 16px;
+  padding: 10px 10px 10px 14px;
   border: 0;
-  border-radius: 999px;
-  background-color: color-mix(in srgb, var(--kin-cotton-desk) 55%, transparent);
-  background-image: var(--kin-sheen);
-  box-shadow: none;
-  transition: background-color 200ms var(--kin-ease), box-shadow 200ms var(--kin-ease);
+  border-radius: var(--kin-radius-outer);
+  background-color: var(--kin-panel);
+  background-image: none;
+  box-shadow: var(--kin-elev-float);
+  transition: box-shadow 160ms var(--kin-ease);
 }
 .kin-ellis .ui-ct__composer:focus-within {
-  background-color: #fff;
-  background-image: var(--kin-sheen);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--kin-red-pencil) 28%, transparent);
+  background-color: var(--kin-panel);
+  background-image: none;
+  box-shadow: var(--kin-elev-float);
   outline: none;
 }
 .kin-ellis .ui-ct__send {
-  background: var(--accent-green);
+  background: #171717;
+  color: var(--cta-ink);
+  border-radius: var(--kin-radius-pill);
   box-shadow: none;
 }
 
@@ -862,9 +914,11 @@ h1, h2, h3,
 .kin-ellis__empty-mark { display: block; width: 32px; height: 32px; }
 .kin-ellis__empty-mark svg { width: 100%; height: 100%; }
 .kin-ellis__empty-title {
-  font-family: var(--font-serif);
-  font-size: 18px;
-  line-height: 24px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 22px;
+  letter-spacing: 0.01em;
   color: var(--text-primary);
 }
 .kin-ellis__empty-text {
@@ -885,7 +939,7 @@ h1, h2, h3,
   height: 30px;
   padding: 0 var(--kin-s2);
   border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  border-radius: var(--kin-radius-control);
   background: var(--bg-panel);
   font-size: 13px;
   color: var(--text-primary);
@@ -999,6 +1053,9 @@ h1, h2, h3,
   border-radius: var(--kin-radius) var(--kin-radius) 0 0;
   background: var(--bg-panel);
   box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 .kin-sheet__handle {
   flex: none;
@@ -1041,6 +1098,8 @@ h1, h2, h3,
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 .kin-materials__empty { margin: var(--kin-s1) 0; }
 .kin-materials__list {
@@ -1119,6 +1178,7 @@ h1, h2, h3,
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+  font-family: var(--font-sans);
   font-size: 13.5px;
   font-weight: 550;
   line-height: 1.35;
@@ -1204,37 +1264,36 @@ h1, h2, h3,
   gap: 8px;
 }
 .kin-materials__reader { min-width: 0; }
-/* Materials reader — soft blurred warm backdrop (@gabriell_lab + @jh3yy) */
+/* Materials reader — bright frosted blur + crisp white elevated modal */
 .kin-materials__dialog.ui-dlgc {
+  --aui-radius-lg: 10px; /* panel calc(+4) → 14px modal radius */
   --ui-dlgc-scrim: transparent;
-  --ui-dlgc-surface: var(--kin-cotton, #FAF9F6);
-  --ui-dlgc-strong: var(--kin-ink);
-  --ui-dlgc-ink: var(--kin-ink);
-  --ui-dlgc-text: var(--kin-ink-soft);
-  --ui-dlgc-icon: var(--kin-ink-soft);
-  --ui-dlgc-line: var(--kin-hairline-color);
-  --ui-dlgc-wash: color-mix(in srgb, var(--kin-cotton-desk) 70%, transparent);
-  --ui-dlgc-shadow:
-    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
-    0 1px 1px rgba(60, 50, 35, 0.03),
-    0 12px 32px rgba(60, 50, 35, 0.08),
-    0 28px 56px rgba(60, 50, 35, 0.05);
-  --ui-dlgc-btn: var(--kin-cotton);
-  --ui-dlgc-btn-shadow: 0 0 0 1px var(--kin-hairline-strong);
-  --ui-dlgc-btn-shadow-hover: 0 0 0 1px rgba(60, 50, 35, 0.12);
-  --ui-dlgc-solid: var(--kin-ink);
-  --ui-dlgc-on-solid: var(--kin-cotton);
-  --ui-dlgc-focus: color-mix(in srgb, var(--kin-red-pencil) 55%, transparent);
-  background: linear-gradient(180deg, rgba(38, 34, 28, 0.08) 0%, rgba(38, 34, 28, 0.14) 100%);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  --ui-dlgc-surface: #FDFCFC;
+  --ui-dlgc-strong: #0A0A0A;
+  --ui-dlgc-ink: #0A0A0A;
+  --ui-dlgc-text: #777169;
+  --ui-dlgc-icon: #777169;
+  --ui-dlgc-line: #E5E5E5;
+  --ui-dlgc-wash: rgba(0, 0, 0, 0.03);
+  --ui-dlgc-shadow: var(--kin-elev-float);
+  --ui-dlgc-btn: #FDFCFC;
+  --ui-dlgc-btn-shadow: var(--kin-elev-btn);
+  --ui-dlgc-btn-shadow-hover: var(--kin-elev-lift);
+  --ui-dlgc-solid: #171717;
+  --ui-dlgc-on-solid: #FAFAFA;
+  --ui-dlgc-focus: color-mix(in srgb, var(--kin-red-pencil) 45%, transparent);
+  background: rgba(255, 255, 255, 0.6);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
 .kin-materials__dialog.ui-dlgc::backdrop {
   background: transparent;
 }
 .kin-materials__dialog .ui-dlgc__panel {
-  border-radius: 12px;
-  background: var(--kin-cotton);
+  border-radius: var(--kin-radius-outer);
+  background: #FDFCFC;
+  border: 1px solid #E5E5E5;
+  box-shadow: var(--kin-elev-float);
 }
 .kin-chip--icon {
   display: inline-flex;
@@ -1245,11 +1304,11 @@ h1, h2, h3,
 .kin-btn-primary {
   height: 30px;
   padding: 0 var(--kin-s2);
-  border-radius: 999px;
+  border-radius: var(--kin-radius-control);
   background: var(--accent-green);
   font-size: 13px;
   font-weight: 500;
-  color: #fff;
+  color: var(--cta-ink);
 }
 .kin-btn-primary:disabled { opacity: 0.45; }
 .kin-sheet .kin-materials { padding-bottom: var(--kin-s3); }
@@ -1337,27 +1396,37 @@ h1, h2, h3,
   background: color-mix(in srgb, var(--kin-ink) 28%, transparent);
 }
 
-/* Desktop composition: writing sheet centered in the middle column */
+/* Desktop composition: top bar + draft share ONE measure (pixel-aligned) */
+.kin-editor-head__measure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
 @media (min-width: 1024px) {
   .kin-editor-main,
   .kin-editor-head {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding-right: var(--kin-s2);
-    padding-left: var(--kin-s2);
+    padding-left: 24px;
+    padding-right: 24px;
   }
-  .kin-editor-head > div,
+  .kin-editor-head__measure,
   .kin-editor-card {
     width: 100%;
-    max-width: 720px;
+    max-width: var(--kin-measure-max);
   }
 }
 @media (min-width: 1280px) {
   .kin-editor-main,
   .kin-editor-head {
-    align-items: flex-start;
-    padding-left: 8px;
+    /* Keep the same centered measure — do not shift left and break alignment */
+    align-items: center;
+    padding-left: 24px;
+    padding-right: 24px;
   }
 }
 
@@ -1375,7 +1444,7 @@ h1, h2, h3,
 /* Send button in Ellis's composer */
 .kin-ellis .ui-ct__send {
   background: var(--cta);
-  color: #fff !important;
+  color: var(--cta-ink) !important;
   transition: background-color 200ms var(--kin-ease), transform 200ms var(--kin-ease), opacity 200ms var(--kin-ease);
 }
 .kin-ellis .ui-ct__send:not(:disabled):hover { background: var(--cta-hover); }
@@ -1544,7 +1613,7 @@ h1, h2, h3,
   height: 28px;
   width: 0;
   background: var(--bg-panel);
-  border-radius: 999px;
+  border-radius: calc(var(--kin-radius-control) - 1px);
   box-shadow: 0 0 0 1px var(--taste-line), 0 1px 2px var(--taste-line);
   transform: translateX(0);
   transition:
@@ -1661,6 +1730,20 @@ h1, h2, h3,
 
 /* 08 Page side-by-side: Drafts (page 1) leaves left, the editor (page 2) leaves right */
 .kin-page { min-height: 100%; }
+/* Lock the document when the fixed editor shell is mounted — no outer rubber-band */
+html:has(.kin-desk--editor),
+body:has(.kin-desk--editor) {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+}
+.kin-page:has(.kin-desk--editor) {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 .kin-page[data-page="1"] { --kin-page-from-x: calc(var(--page-slide-distance) * -1); }
 .kin-page[data-page="2"] { --kin-page-from-x: var(--page-slide-distance); }
 .kin-page[data-phase="exit"],
@@ -1736,40 +1819,52 @@ body {
   letter-spacing: 0.005em;
 }
 
-/* Focus: 2px accent outline, 4px offset (spec) */
+/* Focus: :focus-visible only — never paint orange boxes on mouse click */
+:focus { outline: none; }
 :focus-visible {
-  outline: 2px solid var(--taste-accent);
-  outline-offset: 4px;
+  outline: 2px solid color-mix(in srgb, var(--kin-red-pencil) 55%, transparent);
+  outline-offset: 2px;
 }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 2px; }
-button:focus-visible, a:focus-visible, [role="tab"]:focus-visible { outline-offset: 4px; }
+button:focus-visible, a:focus-visible, [role="tab"]:focus-visible { outline-offset: 2px; }
+.kin-utabs__tab:focus,
+.kin-utabs__tab:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.kin-utabs__tab:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--kin-red-pencil) 45%, transparent);
+  outline-offset: 3px;
+  border-radius: var(--kin-radius-control);
+}
 
 /* ---- Type scale ---- */
-.kin-display { font-size: 32px; line-height: 1.15; font-weight: 400; letter-spacing: -0.025em; }   /* h2 in the study */
-.kin-feature { font-size: 22px; line-height: 28.6px; font-weight: 400; letter-spacing: -0.005em; } /* Feature */
+.kin-display { font-size: 32px; line-height: 1.15; font-weight: 400; letter-spacing: -0.025em; }
+.kin-feature { font-size: 22px; line-height: 28.6px; font-weight: 400; letter-spacing: -0.005em; }
 .kin-title {
-  font-family: var(--font-sans);
-  font-size: 26px;
-  line-height: 31.2px;
+  font-family: var(--font-serif);
+  font-size: 28px;
+  line-height: 1.2;
   font-weight: 400;
-  letter-spacing: -0.02em;                                                                         /* Display */
+  letter-spacing: -0.02em;
   color: var(--taste-ink);
   outline: none;
 }
 .kin-title::placeholder, .kin-input::placeholder, .ui-ct__input::placeholder { color: var(--taste-ink-text); opacity: 1; }
-h1, h2, h3, .text-title { font-family: var(--font-sans); font-weight: 400; letter-spacing: -0.01em; }
-.prose-editor { font-size: 16px; line-height: 24px; letter-spacing: 0.005em; }
-.prose-editor h1 { font-family: var(--font-sans); font-size: 26px; line-height: 31.2px; font-weight: 400; letter-spacing: -0.02em; }
-.prose-editor h2 { font-family: var(--font-sans); font-size: 22px; line-height: 28.6px; font-weight: 400; letter-spacing: -0.005em; }
-.prose-editor h3 { font-family: var(--font-sans); font-size: 20px; line-height: 24px; font-weight: 400; letter-spacing: -0.01em; }
-.prose-editor ::selection { background: rgba(245, 78, 0, 0.18); }
+h1, h2, h3, .text-title { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.01em; }
+.prose-editor { font-family: var(--font-sans); font-size: 17px; line-height: 1.7; letter-spacing: -0.005em; }
+.prose-editor p { font-family: var(--font-sans); }
+.prose-editor h1 { font-family: var(--font-serif); font-size: 26px; line-height: 1.2; font-weight: 400; letter-spacing: -0.02em; }
+.prose-editor h2 { font-family: var(--font-serif); font-size: 22px; line-height: 1.3; font-weight: 400; letter-spacing: -0.01em; }
+.prose-editor h3 { font-family: var(--font-serif); font-size: 18px; line-height: 1.35; font-weight: 400; letter-spacing: -0.01em; }
+.prose-editor ::selection { background: rgba(226, 74, 29, 0.16); }
 small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: var(--taste-ink-text); }
 
-/* ---- Surfaces: panel #f2f1ed, 1px line, 4px radius, no shadow ---- */
+/* ---- Surfaces: luminous near-white paper elevation containers ---- */
 .panel, .panel-group, .kin-surface {
-  background: var(--taste-panel);
-  border: 1px solid var(--taste-line);
-  border-radius: var(--taste-radius);
+  background: var(--kin-panel);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--kin-radius-outer);
   box-shadow: none;
 }
 
@@ -1782,7 +1877,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
   height: auto;
   padding: 9px 16px;
   border: 1px solid var(--taste-line);
-  border-radius: 200px;
+  border-radius: var(--kin-radius-control);
   background: var(--taste-ink);
   color: var(--taste-ground);
   font: 400 14px/1.4 var(--taste-sans);
@@ -1804,7 +1899,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
   height: auto;
   padding: 7px 14px;
   border: 1px solid var(--taste-line);
-  border-radius: 200px;
+  border-radius: var(--kin-radius-control);
   font: 400 13px/1.4 var(--taste-sans);
   letter-spacing: 0;
   transition: background-color var(--kin-hover);
@@ -1883,39 +1978,45 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 .kin-ellis .ui-ct__card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .kin-ellis .ui-ct__text { font-size: 14px; line-height: 21px; letter-spacing: 0.01em; }
 .kin-ellis .ui-ct__name { font-size: 13px; font-weight: 500; letter-spacing: 0; }
-.kin-ellis .ui-ct__time, .kin-ellis__count, .ui-ct__count { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: var(--taste-ink-text); }
+.kin-ellis .ui-ct__time, .kin-ellis__count, .ui-ct__count {
+  font: 12px/20px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--taste-ink-text);
+}
 .kin-ellis .ui-ct__note { margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--taste-ink-text); }
 .kin-ellis .ui-ct__note::before { content: "—  "; }
 .kin-ellis .ui-ct__avatar--initials { font: 500 11px/1 var(--taste-sans); color: var(--taste-ink-text); }
 
 .kin-ellis .ui-ct__composer {
-  /* Soft tonal pill + top-lit sheen — never 0.5px borders on pills (@mattstromawn) */
   border: 0;
-  border-radius: 200px;
-  background-color: color-mix(in srgb, var(--kin-cotton-desk) 55%, transparent);
-  background-image: var(--kin-sheen);
-  box-shadow: none;
-  transition: background-color var(--kin-hover), box-shadow var(--kin-hover);
+  border-radius: var(--kin-radius-outer);
+  background-color: var(--kin-panel);
+  background-image: none;
+  box-shadow: var(--kin-elev-float);
+  transition: border-color 160ms var(--kin-ease), box-shadow 160ms var(--kin-ease);
 }
 .kin-ellis .ui-ct__composer:hover {
-  background-color: color-mix(in srgb, var(--kin-cotton-desk) 72%, transparent);
+  background-color: var(--kin-panel);
+  border-color: rgba(0, 0, 0, 0.12);
 }
 .kin-ellis .ui-ct__composer:focus-within {
-  background-color: #fff;
-  background-image: var(--kin-sheen);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--kin-red-pencil) 28%, transparent);
+  background-color: var(--kin-panel);
+  background-image: none;
+  border-color: rgba(0, 0, 0, 0.14);
+  box-shadow: var(--kin-elev-float);
   outline: none;
 }
 .kin-ellis .ui-ct__input { font-size: 14px; letter-spacing: 0.005em; outline: none; }
 .kin-ellis .ui-ct__send {
-  background: var(--taste-ink);
-  color: var(--taste-ground) !important;
-  border-radius: 200px;
-  transition: background-color var(--kin-hover), opacity var(--kin-hover);
+  background: #171717;
+  color: var(--cta-ink) !important;
+  border-radius: var(--kin-radius-pill);
+  transition: background-color 160ms var(--kin-ease), opacity 160ms var(--kin-ease);
 }
-.kin-ellis .ui-ct__send:not(:disabled):hover { background: var(--taste-ink-hover); }
-.kin-ellis .ui-ct__send:not(:disabled):active { background: var(--taste-ink-active); transform: none; }
-.kin-ellis .ui-ct__send:disabled { opacity: 0.35; background: var(--taste-ink); color: var(--taste-ground) !important; }
+.kin-ellis .ui-ct__send:not(:disabled):hover { background: #2a2a2a; }
+.kin-ellis .ui-ct__send:not(:disabled):active { background: #000000; transform: none; }
+.kin-ellis .ui-ct__send:disabled { opacity: 0.35; background: #171715; color: var(--cta-ink) !important; }
 
 .kin-ellis .ui-df {
   --ui-df-ink: var(--taste-ink);
@@ -1949,11 +2050,11 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 /* Starter prompts and quiet controls */
 .kin-ellis__empty-title, .kin-materials__empty-title { font-family: var(--font-sans); font-size: 20px; line-height: 24px; font-weight: 400; letter-spacing: -0.01em; }
 .kin-ellis__empty-text, .kin-materials__empty-text { font-size: 14px; line-height: 21px; letter-spacing: 0.01em; }
-.kin-ellis__close { border-radius: 200px; transition: background-color var(--kin-hover); }
+.kin-ellis__close { border-radius: var(--kin-radius-control); transition: background-color var(--kin-hover); }
 .kin-ellis__close:hover { background: var(--taste-ground); }
 
 /* Segmented control and its sliding pill */
-.kin-seg { background: var(--taste-ground); border: 1px solid var(--taste-line); border-radius: 200px; }
+.kin-seg { background: var(--taste-ground); border: 1px solid var(--taste-line); border-radius: var(--kin-radius-control); }
 .kin-seg__item { font: 400 13px/20.15px var(--taste-sans); letter-spacing: 0; color: var(--taste-ink-text); transition: color var(--kin-hover); }
 .kin-seg__item:hover { color: var(--taste-ink); }
 .kin-seg .kin-seg__item[aria-selected="true"] { color: var(--taste-ink); font-weight: 500; }
@@ -1980,7 +2081,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 .kin-materials__form .kin-label { margin-top: 0; }
 .kin-materials .ui-buttonc {
   --aui-font: var(--taste-sans);
-  --aui-radius-full: 200px;
+  --aui-radius-full: var(--kin-radius-control);
 }
 .kin-materials .ui-bdgc {
   --aui-font: var(--taste-sans);
@@ -1991,7 +2092,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
   height: auto;
   padding: 9px 16px;
   border: 1px solid var(--taste-line);
-  border-radius: 200px;
+  border-radius: var(--kin-radius-control);
   box-shadow: none;
   font: 400 14px/1.4 var(--taste-sans);
   letter-spacing: 0;
@@ -2054,16 +2155,24 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 
 /* Modal open / close (06) on the spec's application card */
 .kin-dialog { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; }
-.kin-dialog__scrim { position: absolute; inset: 0; background: rgba(38, 37, 30, 0.32); opacity: 0; transition: opacity var(--modal-close-dur) var(--modal-ease); }
+.kin-dialog__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(252, 251, 248, 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity var(--modal-close-dur) var(--modal-ease);
+}
 .kin-dialog.is-open .kin-dialog__scrim { opacity: 1; transition: opacity var(--modal-open-dur) var(--modal-ease); }
 .kin-dialog__panel {
   position: relative;
   width: min(100%, 420px);
-  padding: 32px;
-  border: 1px solid var(--taste-line);
-  border-radius: 8px;
-  background: var(--taste-panel);
-  box-shadow: var(--taste-float);
+  padding: 28px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--kin-radius-outer);
+  background: var(--kin-panel);
+  box-shadow: var(--kin-elev-modal);
 }
 .kin-dialog__title { font-size: 20px; line-height: 1.2; font-weight: 400; letter-spacing: -0.01em; color: var(--taste-ink); }
 .kin-dialog__body { margin: 12px 0 24px; font-size: 14px; line-height: 21px; letter-spacing: 0.01em; color: var(--taste-ink-text); }
@@ -2099,7 +2208,17 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
    ========================================================================== */
 .kin-editor-card > .panel,
 .kin-details {
-  border-radius: 8px;
+  border-radius: var(--kin-radius-control);
+}
+.kin-editor-panel {
+  /* Shared with top-bar measure: no horizontal inset that would shift the title */
+  padding-left: 0;
+  padding-right: 0;
+  padding-top: 28px;
+  padding-bottom: 64px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 .kin-aside > .kin-aside__body {
   border-radius: 0;
@@ -2107,14 +2226,111 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   background: transparent;
 }
 @media (min-width: 1024px) {
-  /* Bottom inset matches the right column's 12px padding, so the edges line up at 12px from the viewport */
   .kin-editor-main.kin-editor-main { padding-bottom: var(--kin-s2); }
   .kin-editor-card {
     display: flex;
     flex-direction: column;
-    flex: 1 0 auto; /* fills the column on short drafts, grows with the text on long ones */
+    flex: 1 0 auto;
   }
   .kin-editor-card > .panel { flex: 1 1 auto; }
+}
+
+/* Fixed editor shell — inner panes scroll; outer document never rubber-bands */
+.kin-desk--editor {
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0 !important;
+  overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  display: flex;
+  flex-direction: column;
+}
+.kin-desk--editor > .kin-desk__workspace {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+}
+/* Studio wraps writing stage + Kin companion (variants style the chrome) */
+.kin-desk--editor .kin-desk__studio {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.kin-desk--editor .kin-desk__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  overflow: hidden;
+}
+/* Writing stage: top bar + draft share the same column width (pixel-aligned measure) */
+.kin-desk--editor .kin-desk__stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.kin-desk--editor .kin-editor-head {
+  flex: none;
+  position: relative;
+  top: auto;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  height: 48px;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  background: transparent;
+}
+/* Read CTA — affectUI secondary button language (do not flatten) */
+.kin-editor-head__read.ui-buttonc {
+  --ui-btnc-surface: var(--kin-panel);
+  --ui-btnc-title: var(--kin-ink);
+  --ui-btnc-ink: var(--kin-ink);
+  --ui-btnc-icon: var(--kin-ink-soft);
+  --ui-btnc-shadow: var(--kin-elev-btn);
+  --ui-btnc-shadow-hover: var(--kin-elev-lift);
+  --aui-radius: 8px;
+  flex: none;
+  height: 32px;
+  box-shadow: var(--kin-elev-btn);
+}
+.kin-editor-head__read.ui-buttonc:hover:not(:disabled) {
+  box-shadow: var(--kin-elev-lift);
+}
+.kin-desk--editor .kin-editor-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  -webkit-overflow-scrolling: touch;
+}
+.kin-desk--editor .kin-aside {
+  height: auto;
+  max-height: none;
+  align-self: stretch;
+  position: relative;
+  top: auto;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 /* ==========================================================================
@@ -2189,16 +2405,16 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   object-fit: contain;
 }
 
-/* Kicker in Nanum Pen (warm personal greeting) */
+/* Quiet greeting — Sans, not handwriting */
 .kin-desk__kicker {
-  font-family: var(--font-kicker);
-  font-size: 24px;
-  line-height: 1.3;
-  color: var(--kin-ink);
-  margin-bottom: 8px;
-  letter-spacing: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--kin-ink-soft);
+  margin-bottom: 10px;
+  letter-spacing: 0.02em;
   font-style: normal;
-  font-weight: 400;
+  font-weight: 500;
 }
 
 /* Main headline in Geist Serif */
@@ -2285,8 +2501,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 }
 
 .kin-desk__row-meta {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--kin-ink-soft);
 }
 
@@ -2566,8 +2783,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 }
 
 .kin-shelf__cover-info {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10px;
+  font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.9);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2637,7 +2855,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   position: absolute;
   left: 24px;
   bottom: 32%;
-  font-family: var(--font-kicker);
+  font-family: var(--font-serif);
   font-size: 22px;
   color: var(--kin-ink);
 }
@@ -2646,8 +2864,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   position: absolute;
   left: 24px;
   bottom: calc(32% - 28px);
-  font-family: var(--font-kicker);
-  font-size: 16px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--kin-ink-soft);
 }
 
@@ -2681,7 +2900,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding: 8px 16px;
   border: 2px solid currentColor;
   border-radius: 4px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -2761,8 +2980,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding: 4px 8px;
   background: var(--kin-panel);
   border-radius: 4px;
-  font-family: var(--font-kicker);
-  font-size: 14px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
   color: var(--kin-red-pencil);
 }
 
@@ -2813,8 +3033,10 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 }
 
 .kin-margin-note__sig {
-  font-family: var(--font-kicker);
-  font-size: 14px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   color: var(--kin-ink-soft);
   margin-bottom: 12px;
 }
@@ -2981,8 +3203,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-spread__pagenum {
   position: absolute;
   bottom: 24px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--kin-ink-soft);
 }
 
@@ -3062,7 +3285,8 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 
 /* ---- Highlight → Ask Kin ---- */
 .font-hand {
-  font-family: var(--font-kicker);
+  /* Handwriting retired — brand marks stay in Sans */
+  font-family: var(--font-sans);
 }
 
 .prose-editor .kin-ask-pin {
@@ -3085,8 +3309,8 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 
 .kin-ask-float__ask-btn.ui-buttonc {
   --ui-buttonc-font: var(--font-sans);
-  border-radius: 8px;
-  background: var(--kin-cotton);
+  border-radius: var(--kin-radius-control);
+  background: var(--kin-panel);
   color: var(--kin-ink);
   box-shadow: inset 0 0 0 1px var(--kin-line), 0 1px 2px rgba(38, 37, 30, 0.04);
 }
@@ -3113,15 +3337,15 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 
 /* affectUI Card themed into Kin cotton paper */
 .kin-ask-card.ui-crdc {
-  --ui-crdc-surface: var(--kin-cotton);
+  --ui-crdc-surface: var(--kin-panel);
   --ui-crdc-strong: var(--kin-ink);
   --ui-crdc-ink: var(--kin-ink);
   --ui-crdc-muted: var(--kin-ink-soft);
-  --ui-crdc-shadow: 0 0 0 1px var(--kin-line), 0 18px 40px rgba(38, 37, 30, 0.1);
-  --aui-radius-lg: 10px;
+  --ui-crdc-shadow: var(--kin-elev-float);
+  --aui-radius-lg: var(--kin-radius-outer);
   --aui-font: var(--font-sans);
   width: 100%;
-  border-radius: 12px;
+  border-radius: var(--kin-radius-outer);
   overflow: hidden;
 }
 
@@ -3137,11 +3361,12 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 
 .kin-ask-card__kicker {
   display: block;
-  font-family: var(--font-kicker);
-  font-size: 22px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1;
   color: var(--kin-red-pencil);
-  letter-spacing: 0;
+  letter-spacing: 0.04em;
 }
 
 .kin-ask-card__body.ui-crdc__body {
@@ -3189,45 +3414,58 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   background: transparent;
 }
 
-/* Sleek quote — whisper tint bleeds past text column, no card border (@shedsgns) */
+/* Passage callout — unmistakable affectUI-style lift surface (not ghost text) */
 .kin-passage {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin-inline: -12px;
+  gap: 10px;
+  margin-inline: 0;
   margin-block: 0;
-  padding: 8px 12px;
-  border-radius: 0;
-  background: color-mix(in srgb, var(--kin-cotton-desk) 42%, transparent);
-  border: 0;
+  padding: 12px 12px 12px 14px;
+  border-radius: var(--kin-radius-inner);
+  background: #F5F3F1;
+  border: 1px solid #E5E5E5;
+  box-shadow: var(--kin-elev-lift);
   box-sizing: border-box;
   min-width: 0;
+  position: relative;
+}
+.kin-passage::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--kin-red-pencil) 55%, #E5E5E5);
 }
 
 .kin-passage--slip {
-  padding: 8px 12px;
+  padding: 12px 12px 12px 14px;
 }
 
 .kin-passage--chip {
-  gap: 7px;
-  padding: 7px 12px;
-  border-radius: 0;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  border-radius: var(--kin-radius-inner);
 }
 
 .kin-passage__mark {
   flex: none;
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
-  margin-top: 2px;
-  color: color-mix(in srgb, var(--kin-red-pencil) 55%, var(--kin-ink-soft));
-  opacity: 0.85;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  margin-left: 4px;
+  color: var(--kin-ink-soft);
+  opacity: 1;
 }
 
 .kin-passage__icon {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
 }
 
 .kin-passage__body {
@@ -3235,12 +3473,12 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .kin-passage__eyebrow {
-  font: 500 9.5px/1 var(--font-sans);
-  letter-spacing: 0.08em;
+  font: 500 10px/1 var(--font-sans);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--kin-ink-soft);
 }
@@ -3250,7 +3488,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding: 0;
   border: 0;
   background: transparent;
-  font: 400 13px/1.45 var(--font-serif);
+  font: 400 13.5px/1.45 var(--font-sans);
   color: var(--kin-ink);
   font-style: normal;
   overflow-wrap: anywhere;
@@ -3287,8 +3525,8 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   gap: 8px;
   padding: 4px 4px 4px 12px;
   border: 1px solid var(--kin-line);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: var(--kin-radius-inner);
+  background: var(--kin-panel);
   margin-bottom: 10px;
 }
 
@@ -3318,9 +3556,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   width: 30px;
   height: 30px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kin-radius-control);
   background: var(--kin-ink);
-  color: var(--kin-cotton);
+  color: var(--cta-ink);
   cursor: pointer;
   transition: opacity 160ms var(--kin-ease), background-color 160ms var(--kin-ease);
 }
@@ -3390,7 +3628,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .vs-switcher__panel {
   margin-top: 8px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--kin-radius-outer);
   background: #18181b;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
 }
@@ -3416,7 +3654,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   margin: 0;
   padding: 10px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--kin-radius-inner);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -3442,48 +3680,76 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   --desk-gap: 0px;
 }
 
-/* ========== 1. editorial — Open Paper (push further: zero shadows, pure cotton) ========== */
+/* ========== 1. editorial — Open Paper (100% opened up; zero floating boxes) ========== */
 .kin-desk[data-structure="editorial"] {
-  background: var(--kin-cotton) !important;
+  background: #FDFCFC !important;
+}
+.kin-desk[data-structure="editorial"] .kin-desk__workspace {
+  gap: 0;
+}
+.kin-desk[data-structure="editorial"] .kin-desk__studio {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #FDFCFC;
+  overflow: hidden;
 }
 .kin-desk[data-structure="editorial"] .kin-editor-head {
-  background: transparent !important;
+  background: #FDFCFC !important;
+  border-bottom: 1px solid #E5E5E5;
   box-shadow: none !important;
+}
+.kin-desk[data-structure="editorial"] .kin-editor-main {
+  /* Horizontal padding owned by the shared measure rule — keep vertical only */
+  padding-top: 8px;
 }
 .kin-desk[data-structure="editorial"] .kin-editor-card > .panel {
   border: 0;
   background: transparent;
   box-shadow: none;
   border-radius: 0;
+  /* No horizontal pad — must match kin-editor-head__measure edges */
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  padding-top: 28px;
+  padding-bottom: 64px;
 }
 .kin-desk[data-structure="editorial"] .kin-aside {
-  /* Continuous paper — only the whisper inner-edge hairline separates (@JaceThings) */
-  border-left: var(--kin-hairline) solid var(--kin-hairline-soft);
-  background: transparent;
+  border: 0;
+  border-left: 1px solid #E5E5E5;
+  background: #FDFCFC;
   margin: 0;
   border-radius: 0;
   box-shadow: none;
 }
 .kin-desk[data-structure="editorial"] .kin-rail {
-  padding-top: 96px;
+  width: 204px;
+  min-width: 200px;
+  max-width: 210px;
+  padding-top: 64px;
+  background: #F5F3F1;
+  border-right: 1px solid #E5E5E5;
 }
 /* Ultra-refined typographic hierarchy: Details rail → draft → Kin companion */
 .kin-desk[data-structure="editorial"] .kin-rail__kicker {
-  font: 500 10px/1 var(--font-sans);
-  letter-spacing: 0.14em;
-  color: color-mix(in srgb, var(--kin-ink) 42%, transparent);
+  font: 600 11px/1 var(--font-sans);
+  letter-spacing: 0.06em;
+  color: #71717A;
 }
 .kin-desk[data-structure="editorial"] .kin-rail__label {
-  font: 500 9.5px/1 var(--font-sans);
-  letter-spacing: 0.12em;
-  color: color-mix(in srgb, var(--kin-ink) 40%, transparent);
+  font: 500 11px/1 var(--font-sans);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #71717A;
 }
 .kin-desk[data-structure="editorial"] .kin-rail__select {
   font: 500 13.5px/1.3 var(--font-sans);
   letter-spacing: -0.01em;
 }
 .kin-desk[data-structure="editorial"] .kin-rail__value {
-  font: 400 12.5px/1.4 var(--font-mono);
+  font: 400 12.5px/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--kin-ink) 72%, transparent);
 }
 .kin-desk[data-structure="editorial"] .kin-ellis__head {
@@ -3502,125 +3768,277 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   font-weight: 550;
   letter-spacing: 0.01em;
 }
-/* Quote: pure text-aligned subtle tint / quiet indent — zero boxy feel */
+/* Callout stays lifted — do not flatten into ghost text */
 .kin-desk[data-structure="editorial"] .kin-passage {
-  background: color-mix(in srgb, var(--kin-cotton-desk) 28%, transparent);
-  margin-inline: -12px;
-  padding: 6px 12px 6px 14px;
-  border-radius: 0;
-  border-left: 0;
-  box-shadow: none;
+  background: #F5F3F1;
+  margin-inline: 0;
+  padding: 12px 12px 12px 14px;
+  border-radius: var(--kin-radius-inner);
+  border: 1px solid #E5E5E5;
+  box-shadow: var(--kin-elev-lift);
 }
 .kin-desk[data-structure="editorial"] .kin-passage__text {
-  font: 400 13.5px/1.5 var(--font-serif);
-  color: color-mix(in srgb, var(--kin-ink) 88%, transparent);
+  font: 400 13.5px/1.5 var(--font-sans);
+  color: var(--kin-ink);
 }
 .kin-desk[data-structure="editorial"] .kin-passage__eyebrow {
-  letter-spacing: 0.1em;
-  opacity: 0.85;
+  letter-spacing: 0.06em;
+  opacity: 1;
+}
+.kin-desk[data-structure="editorial"] .kin-materials__li,
+.kin-desk[data-structure="editorial"] .kin-note {
+  border: 1px solid #E5E5E5;
+  border-radius: var(--kin-radius-control);
+  background: #FDFCFC;
+  box-shadow: var(--kin-elev-lift);
+  margin: 0 0 8px;
+  overflow: hidden;
 }
 .kin-desk[data-structure="editorial"] .kin-materials__row:hover,
 .kin-desk[data-structure="editorial"] .kin-note:hover {
-  background: color-mix(in srgb, var(--kin-cotton-desk) 38%, transparent);
+  background: #F5F3F1;
 }
-/* Composer: whisper top-lit sheen, no shadow / no harsh border */
 .kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__composer {
   border: 0;
-  background-color: color-mix(in srgb, var(--kin-cotton-desk) 48%, transparent);
-  background-image: var(--kin-sheen);
-  box-shadow: none;
+  border-radius: var(--kin-radius-outer);
+  background-color: #FDFCFC;
+  background-image: none;
+  box-shadow: var(--kin-elev-float);
 }
 .kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__composer:focus-within {
-  background-color: #fff;
-  background-image: var(--kin-sheen);
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--kin-red-pencil) 22%, transparent);
+  background-color: #FDFCFC;
+  background-image: none;
+  box-shadow: var(--kin-elev-float);
 }
-.kin-desk[data-structure="editorial"] .kin-materials__list,
-.kin-desk[data-structure="editorial"] .kin-materials__li,
-.kin-desk[data-structure="editorial"] .kin-note {
-  border-color: var(--kin-hairline-color);
+.kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__send {
+  background: #171717 !important;
+  color: #FAFAFA !important;
+  border-radius: var(--kin-radius-pill);
+}
+/* Title Serif; body Sans — never force prose to Serif */
+.kin-desk[data-structure="editorial"] .kin-title,
+.kin-desk[data-structure="folio"] .kin-title {
+  font-family: var(--font-serif) !important;
+}
+.kin-desk[data-structure="editorial"] .prose-editor,
+.kin-desk[data-structure="folio"] .prose-editor {
+  font-family: var(--font-sans) !important;
+}
+.kin-desk[data-structure="editorial"] .prose-editor p,
+.kin-desk[data-structure="folio"] .prose-editor p {
+  font-family: var(--font-sans) !important;
+}
+.kin-desk[data-structure="editorial"] .prose-editor h1,
+.kin-desk[data-structure="editorial"] .prose-editor h2,
+.kin-desk[data-structure="editorial"] .prose-editor h3,
+.kin-desk[data-structure="folio"] .prose-editor h1,
+.kin-desk[data-structure="folio"] .prose-editor h2,
+.kin-desk[data-structure="folio"] .prose-editor h3 {
+  font-family: var(--font-serif) !important;
+}
+.kin-desk[data-structure="editorial"] .kin-materials__list {
+  border-top: 0;
+  gap: 8px;
+  padding-top: 4px;
 }
 .kin-desk[data-structure="editorial"] .kin-materials__li:hover,
 .kin-desk[data-structure="editorial"] .kin-materials__li:has(+ .kin-materials__li:hover),
 .kin-desk[data-structure="editorial"] .kin-note:hover,
 .kin-desk[data-structure="editorial"] .kin-note:has(+ .kin-note:hover) {
-  border-bottom-color: transparent;
+  border-bottom-color: #E5E5E5;
 }
 
-/* ========== 2. folio — Recessed Folio (soften shadows, elevate craft) ========== */
+/* ========== 2. folio — Recessed Folio (100% cleanly boxed-in studio frame) ========== */
 .kin-desk[data-structure="folio"] {
-  /* ~2% lightness step below elevated cotton sheet */
   background: var(--kin-cotton-desk) !important;
 }
+/* Inset via workspace padding so the studio can fill remaining height cleanly */
+.kin-desk[data-structure="folio"] .kin-desk__workspace {
+  gap: 0;
+  padding: 10px 10px 10px 0;
+  box-sizing: border-box;
+}
+@media (max-width: 1279px) {
+  .kin-desk[data-structure="folio"] .kin-desk__workspace {
+    padding: 10px;
+  }
+}
+/* Left Details rail sits on the beige shell — frame border defines the boundary */
+.kin-desk[data-structure="folio"] .kin-rail {
+  width: 204px;
+  min-width: 200px;
+  max-width: 210px;
+  background: transparent;
+  border-right: 0 !important;
+  padding-top: 48px; /* aligns with studio top bar after workspace inset */
+  margin: -10px 0; /* stretch full shell height; cancel vertical workspace padding */
+  padding-bottom: 34px;
+  height: auto;
+  align-self: stretch;
+}
+/* ONE unified studio frame: top bar + writing + Kin companion */
+.kin-desk[data-structure="folio"] .kin-desk__studio {
+  margin: 0;
+  background: var(--kin-panel);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--kin-radius-outer);
+  box-shadow: var(--kin-elev-card);
+  overflow: hidden;
+  height: 100%;
+  min-height: 0;
+}
 .kin-desk[data-structure="folio"] .kin-editor-head {
-  background: transparent !important;
+  background: var(--kin-panel) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 .kin-desk[data-structure="folio"] .kin-editor-main {
-  padding-left: 8px;
-  padding-right: 8px;
+  padding-left: 20px;
+  padding-right: 12px;
+  padding-top: 10px;
 }
+/* Writing surface is open inside the frame — not a second floating card */
 .kin-desk[data-structure="folio"] .kin-editor-card > .panel {
-  background: var(--kin-cotton);
+  background: transparent;
   border: 0;
-  border-radius: 14px;
-  /* Depth from surface contrast + blended hairline + whisper multi-stop (@shedsgns) */
-  box-shadow: var(--kin-folio-sheet-shadow);
+  border-radius: 0;
+  box-shadow: none;
 }
+/* Kin companion: pane inside the frame, one full-height hairline only */
 .kin-desk[data-structure="folio"] .kin-aside {
-  /* Pure warm tone shift + faint inner-edge hairline — NO dark inset shadow */
-  background: color-mix(in srgb, #EBE5D8 55%, var(--kin-cotton-desk));
-  border-left: 0;
-  margin: 16px 14px 16px 4px;
-  border-radius: 16px;
-  box-shadow: 0 0 0 var(--kin-hairline) var(--kin-hairline-soft);
+  background: var(--kin-companion-tint);
+  border: 0;
+  border-left: 1px solid rgba(0, 0, 0, 0.08);
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
   overflow: hidden;
 }
-.kin-desk[data-structure="folio"] .kin-rail {
+.kin-desk[data-structure="folio"] .kin-ellis .ui-ct__card {
   background: transparent;
-}
-.kin-desk[data-structure="folio"] .kin-rail__kicker,
-.kin-desk[data-structure="folio"] .kin-rail__label {
-  letter-spacing: 0.12em;
-}
-/* Floating composer: tiny soft downward lift + blended hairline ring */
-.kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer {
-  background-color: var(--kin-cotton);
-  background-image: var(--kin-sheen);
+  box-shadow: none;
   border: 0;
-  box-shadow:
-    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
-    0 2px 6px rgba(60, 50, 35, 0.03),
-    0 8px 18px rgba(60, 50, 35, 0.035);
-  margin: 8px 14px 18px;
+}
+.kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer {
+  background-color: var(--kin-panel);
+  background-image: none;
+  border: 0;
+  border-radius: var(--kin-radius-outer);
+  box-shadow: var(--kin-elev-float);
+  margin: 8px 14px 16px;
 }
 .kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer:focus-within {
-  box-shadow:
-    0 0 0 1.5px color-mix(in srgb, var(--kin-red-pencil) 26%, transparent),
-    0 2px 8px rgba(60, 50, 35, 0.04),
-    0 10px 22px rgba(60, 50, 35, 0.04);
+  background-color: var(--kin-panel);
+  box-shadow: var(--kin-elev-float);
+}
+.kin-desk[data-structure="folio"] .kin-ellis .ui-ct__send {
+  background: #171717 !important;
+  color: #FAFAFA !important;
+  border-radius: var(--kin-radius-pill);
 }
 .kin-desk[data-structure="folio"] .kin-materials__list {
-  border-top-color: var(--kin-hairline-color);
+  border-top: 0;
+  gap: 8px;
+  padding-top: 4px;
 }
 .kin-desk[data-structure="folio"] .kin-materials__li {
-  border-bottom-color: var(--kin-hairline-color);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--kin-radius-inner);
+  background: var(--kin-panel);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  overflow: hidden;
+  margin: 0;
+}
+.kin-desk[data-structure="folio"] .kin-materials__li + .kin-materials__li {
+  margin-top: 0;
+}
+.kin-desk[data-structure="folio"] .kin-materials__li:hover,
+.kin-desk[data-structure="folio"] .kin-materials__li:has(+ .kin-materials__li:hover) {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+.kin-desk[data-structure="folio"] .kin-materials__row {
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--kin-radius-inner);
 }
 .kin-desk[data-structure="folio"] .kin-materials__row:hover {
-  background: color-mix(in srgb, var(--kin-cotton) 72%, transparent);
+  background: rgba(0, 0, 0, 0.03);
+}
+.kin-desk[data-structure="folio"] .kin-materials__chip {
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--kin-radius-control);
+  background: var(--kin-panel);
+  padding: 5px 10px;
+  height: auto;
+}
+.kin-desk[data-structure="folio"] .kin-materials__chip[aria-pressed="true"]::after {
+  display: none;
+}
+.kin-desk[data-structure="folio"] .kin-materials__chip[aria-pressed="true"],
+.kin-desk[data-structure="folio"] .kin-materials__chip:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+.kin-desk[data-structure="folio"] .kin-ellis__close {
+  border-radius: var(--kin-radius-control);
+}
+.kin-desk[data-structure="folio"] .kin-seg,
+.kin-desk[data-structure="folio"] .kin-seg .t-tabs-pill,
+.kin-desk[data-structure="folio"] .kin-seg__item {
+  border-radius: var(--kin-radius-control);
+}
+.kin-desk[data-structure="folio"] .kin-materials__type.ui-badgec,
+.kin-desk[data-structure="folio"] .kin-materials__type {
+  border-radius: var(--kin-radius-badge) !important;
 }
 .kin-desk[data-structure="folio"] .kin-note {
-  border-bottom-color: var(--kin-hairline-color);
+  margin-inline: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--kin-radius-inner);
+  background: var(--kin-panel);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+.kin-desk[data-structure="folio"] .kin-note + .kin-note {
+  margin-top: 8px;
 }
 .kin-desk[data-structure="folio"] .kin-note:hover {
-  background: color-mix(in srgb, var(--kin-cotton) 72%, transparent);
+  background: var(--kin-surface-white);
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+}
+.kin-desk[data-structure="folio"] .kin-note:has(+ .kin-note:hover) {
+  border-bottom-color: rgba(0, 0, 0, 0.08);
 }
 .kin-desk[data-structure="folio"] .kin-passage {
-  background: color-mix(in srgb, var(--kin-cotton) 78%, transparent);
-  box-shadow: 0 0 0 var(--kin-hairline) var(--kin-hairline-soft);
+  background: var(--kin-cotton-desk);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--kin-radius-inner);
+  box-shadow: none;
+}
+.kin-desk[data-structure="folio"] .kin-chip {
+  background: var(--kin-panel);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: var(--kin-radius-control);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+.kin-desk[data-structure="folio"] .kin-chip:hover {
+  background: var(--kin-surface-white);
+  border-color: rgba(0, 0, 0, 0.12);
 }
 
 /* ========== 3. atelier — Floating Studio (kept for A/B) ========== */
 .kin-desk[data-structure="atelier"] {
+  background: var(--kin-cotton) !important;
+}
+.kin-desk[data-structure="atelier"] .kin-desk__studio {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: visible;
+}
+.kin-desk[data-structure="atelier"] .kin-editor-head {
   background: var(--kin-cotton) !important;
 }
 .kin-desk[data-structure="atelier"] .kin-rail[data-collapsible] {
@@ -3639,21 +4057,19 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   box-shadow: none;
 }
 .kin-desk[data-structure="atelier"] .kin-aside {
-  margin: 18px 18px 18px 10px;
-  border-radius: 20px;
-  border-left: 0;
-  background: #fff;
-  box-shadow:
-    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
-    0 8px 16px rgba(60, 50, 35, 0.035),
-    0 24px 56px rgba(60, 50, 35, 0.08);
+  margin: 12px 14px 12px 8px;
+  border-radius: var(--kin-radius-outer);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-left: 1px solid rgba(0, 0, 0, 0.08);
+  background: var(--kin-panel);
+  box-shadow: var(--kin-elev-float);
   overflow: hidden;
 }
 .kin-desk[data-structure="atelier"] .kin-ellis__head {
   padding: 14px 16px 8px;
 }
 .kin-desk[data-structure="atelier"] .kin-ellis .ui-ct__composer {
-  background-color: #fff;
+  background-color: rgba(255, 255, 255, 0.92);
   background-image: var(--kin-sheen);
   border: 0;
   box-shadow:

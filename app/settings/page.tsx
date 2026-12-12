@@ -329,7 +329,7 @@ export default function SettingsPage() {
                 className="kin-input w-full resize-none"
                 style={{
                   background: 'var(--bg-canvas)',
-                  fontFamily: 'var(--font-mono)',
+                  fontFamily: 'var(--font-sans)',
                   fontSize: '13px',
                   lineHeight: 1.6
                 }}

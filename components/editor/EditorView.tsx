@@ -15,6 +15,7 @@ import { MaterialsPanel } from './MaterialsPanel';
 import { VariantSwitcher } from './VariantSwitcher';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SubtleNumber } from '@/components/ui/SubtleNumber';
+import { Button } from '@/components/ui/button-clean';
 import { ReadItBack } from './ReadItBack';
 import {
   getConfig,
@@ -47,9 +48,9 @@ const STATUS_OPTIONS = [
 ];
 
 const SIDEBAR_MIN_WIDTH = 320;
-const SIDEBAR_MAX_WIDTH = 600;
-const SIDEBAR_DEFAULT_LG = 400;
-const SIDEBAR_DEFAULT_XL = 440;
+const SIDEBAR_MAX_WIDTH = 520;
+const SIDEBAR_DEFAULT_LG = 352;
+const SIDEBAR_DEFAULT_XL = 360;
 const SIDEBAR_STORAGE_KEY = 'ellis-sidebar-width';
 const RUBBER_BAND_RESISTANCE = 0.3;
 
@@ -462,12 +463,11 @@ export function EditorView({ article }: EditorViewProps) {
 
   return (
     <div
-      className="kin-desk min-h-screen flex flex-col lg:flex-row"
+      className="kin-desk kin-desk--editor"
       data-structure={structure}
-      style={{ background: 'var(--kin-cotton)' }}
     >
-      <div className="flex-1 flex min-w-0">
-        {/* Left margin rail — full original Details, book-margin quiet */}
+      <div className="kin-desk__workspace">
+        {/* Left Details rail — sits on the outer shell (Folio) or quiet open rail (Open Paper) */}
         <aside className="kin-rail hidden xl:flex" aria-label="Details" data-collapsible={structure === 'atelier' || undefined}>
           <div className="kin-rail__inner">
             <p className="kin-rail__kicker">Details</p>
@@ -514,64 +514,111 @@ export function EditorView({ article }: EditorViewProps) {
               className="kin-rail__delete"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Delete draft
+              Delete
             </button>
           </div>
         </aside>
 
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="kin-editor-head sticky top-0 z-30 px-4 py-3" style={{ background: 'var(--kin-cotton)' }}>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm min-w-0">
-                <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
-                  Desk
-                </Link>
-                <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }} />
-                <span className="truncate" style={{ color: 'var(--kin-ink)' }}>
-                  {title || 'Untitled'}
-                </span>
+        {/* Studio: writing stage (top bar + draft) shares one measure; Kin is a sibling pane */}
+        <div className="kin-desk__studio">
+          <div className="kin-desk__body">
+            <div className="kin-desk__stage">
+              <header className="kin-editor-head z-30">
+                <div className="kin-editor-head__measure">
+                  <div
+                    className="kin-editor-head__crumb flex items-center gap-2 text-sm min-w-0"
+                    style={{ fontFamily: 'var(--font-sans)' }}
+                  >
+                    <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
+                      Desk
+                    </Link>
+                    <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }} />
+                    <span className="truncate" style={{ color: 'var(--kin-ink)', fontWeight: 500 }}>
+                      {title || 'Untitled'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-none">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="lg"
+                      className="kin-editor-head__read"
+                      title="Read"
+                      icon={<BookOpen strokeWidth={1.75} />}
+                      onClick={() => setShowSpread(true)}
+                    >
+                      Read
+                    </Button>
+                    {isSaving && (
+                      <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
+                    )}
+                  </div>
+                </div>
+              </header>
+
+              <div className="kin-editor-main flex-1 pb-24 lg:pb-8">
+                <div className="kin-editor-card">
+                  <div className="panel kin-editor-panel">
+                    <textarea
+                      rows={1}
+                      value={title}
+                      onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                      placeholder="Title"
+                      aria-label="Title"
+                      className="kin-title w-full border-none bg-transparent mb-6"
+                    />
+
+                    <Editor
+                      content={content}
+                      onChange={handleContentChange}
+                      onSelectionChange={handleSelectionChange}
+                      pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setShowSpread(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs transition-colors"
-                  style={{ 
-                    color: 'var(--kin-ink-soft)', 
-                    border: '1px solid var(--kin-line)',
+            </div>
+
+            <motion.aside
+              className="kin-aside hidden lg:flex flex-col relative"
+              style={{
+                width: springWidth,
+                flexShrink: 0,
+              }}
+            >
+              <div
+                className="absolute left-0 top-0 bottom-0 w-4 cursor-col-resize z-20 flex items-center justify-start touch-none"
+                onPointerDown={handleResizePointerDown}
+                onMouseEnter={() => setIsHoveringHandle(true)}
+                onMouseLeave={() => !isResizing && setIsHoveringHandle(false)}
+                onDoubleClick={handleDoubleClick}
+                aria-label="Resize sidebar"
+                role="separator"
+                aria-orientation="vertical"
+              >
+                <motion.div
+                  className="rounded-full"
+                  style={{
+                    width: 2,
+                    height: handleHeight,
+                    backgroundColor: isResizing ? 'var(--cta)' : 'var(--border-subtle)',
+                    opacity: isResizing ? 1 : isHoveringHandle ? 0.7 : 0,
+                    scale: handleScale,
+                    marginLeft: -1,
                   }}
-                  title="Read it back"
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  Read it back
-                </button>
-                {isSaving && (
-                  <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
-                )}
-              </div>
-            </div>
-          </header>
-
-          <div className="kin-editor-main flex-1 px-4 pb-24 lg:pb-8">
-            <div className="kin-editor-card">
-              <div className="panel p-6 sm:p-8">
-                <textarea
-                  rows={1}
-                  value={title}
-                  onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
-                  placeholder="Title"
-                  aria-label="Title"
-                  className="kin-title w-full border-none bg-transparent mb-6"
-                />
-
-                <Editor
-                  content={content}
-                  onChange={handleContentChange}
-                  onSelectionChange={handleSelectionChange}
-                  pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
+                  initial={{ opacity: 0 }}
+                  animate={{
+                    opacity: isResizing ? 1 : isHoveringHandle ? 0.7 : 0,
+                  }}
+                  transition={{ duration: 0.15 }}
                 />
               </div>
-            </div>
+
+              <div className="kin-aside__body flex-1 min-h-0">
+                <EllisSidebar {...sidebarProps} />
+              </div>
+            </motion.aside>
           </div>
         </div>
       </div>
@@ -584,46 +631,6 @@ export function EditorView({ article }: EditorViewProps) {
         onAsk={handleAskFromSelection}
         onReferenceInSidebar={handleReferenceInSidebar}
       />
-
-      <motion.aside 
-        className="kin-aside hidden lg:flex flex-col h-screen sticky top-0 relative"
-        style={{ 
-          width: springWidth,
-          flexShrink: 0,
-        }}
-      >
-        <div
-          className="absolute left-0 top-0 bottom-0 w-4 cursor-col-resize z-20 flex items-center justify-start touch-none"
-          onPointerDown={handleResizePointerDown}
-          onMouseEnter={() => setIsHoveringHandle(true)}
-          onMouseLeave={() => !isResizing && setIsHoveringHandle(false)}
-          onDoubleClick={handleDoubleClick}
-          aria-label="Resize sidebar"
-          role="separator"
-          aria-orientation="vertical"
-        >
-          <motion.div 
-            className="rounded-full"
-            style={{
-              width: 2,
-              height: handleHeight,
-              backgroundColor: isResizing ? 'var(--cta)' : 'var(--border-subtle)',
-              opacity: isResizing ? 1 : isHoveringHandle ? 0.7 : 0,
-              scale: handleScale,
-              marginLeft: -1,
-            }}
-            initial={{ opacity: 0 }}
-            animate={{ 
-              opacity: isResizing ? 1 : isHoveringHandle ? 0.7 : 0,
-            }}
-            transition={{ duration: 0.15 }}
-          />
-        </div>
-
-        <div className="kin-aside__body flex-1 min-h-0">
-          <EllisSidebar {...sidebarProps} />
-        </div>
-      </motion.aside>
 
       <div
         className={`kin-dock lg:hidden t-toast${showMobilePanel ? '' : ' is-open'}`}
@@ -674,13 +681,13 @@ export function EditorView({ article }: EditorViewProps) {
       <ConfirmDialog
         open={confirmDelete}
         title="Delete this draft?"
-        confirmLabel="Delete draft"
-        cancelLabel="Keep draft"
+        confirmLabel="Delete"
+        cancelLabel="Keep"
         busy={deleting}
         onConfirm={handleDeleteArticle}
         onCancel={() => setConfirmDelete(false)}
       >
-        "{title || 'Untitled'}" and your conversation with Ellis will be removed. This can't be undone.
+        “{title || 'Untitled'}” will be removed.
       </ConfirmDialog>
 
       <VariantSwitcher value={structure} onChange={setStructure} />

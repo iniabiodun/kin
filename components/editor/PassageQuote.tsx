@@ -15,25 +15,25 @@ interface PassageQuoteProps {
   onClear?: () => void;
   clearLabel?: string;
   dir?: 'auto' | 'ltr' | 'rtl';
-  /** Quiet eyebrow above the quote — defaults to "From draft" on slips */
+  /** Optional quiet eyebrow above the quote — omitted by default */
   eyebrow?: string | null;
 }
 
 /**
- * Shared quoted-passage treatment for Ask Kin card, sidebar composer chip, and thread messages.
- * Recessed cotton paper + typographic Quote mark — never a vertical side stripe.
+ * Shared quoted-passage callout for Ask Kin card, sidebar composer chip, and thread messages.
+ * Lifted #F5F3F1 surface + crisp border — unmistakable vs plain reply copy.
  */
 export function PassageQuote({
   children,
   variant = 'slip',
   className,
   onClear,
-  clearLabel = 'Remove passage reference',
+  clearLabel = 'Remove passage',
   dir = 'auto',
-  eyebrow,
+  eyebrow = null,
 }: PassageQuoteProps) {
-  const showEyebrow = variant === 'slip' && eyebrow !== null;
-  const eyebrowText = eyebrow === undefined ? 'From draft' : eyebrow;
+  const showEyebrow = variant === 'slip' && Boolean(eyebrow);
+  const eyebrowText = eyebrow;
 
   const classes = [
     'kin-passage',

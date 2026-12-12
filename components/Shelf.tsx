@@ -83,15 +83,13 @@ export function Shelf({ articles }: ShelfProps) {
     <div className="kin-shelf">
       <header className="kin-shelf__header">
         <h1 className="kin-shelf__title">In Good Company</h1>
-        <p className="kin-shelf__subtitle">A collection of your thoughts, published and in progress.</p>
-
         <div className="kin-shelf__search">
           <Search className="kin-shelf__search-icon" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search or ask Kin..."
+            placeholder="Search…"
             className="kin-shelf__search-input"
           />
           <button className="kin-shelf__search-submit">

@@ -531,7 +531,8 @@ const css = /* css */ `
   background: var(--ui-dlgc-scrim);
   color: var(--ui-dlgc-ink);
   overflow: hidden;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
   container: ui-dlgc / size;
   font-family: var(--aui-font, "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   font-size: 13px;
@@ -614,7 +615,8 @@ const css = /* css */ `
   min-height: 0;
   padding: 12px 20px 20px;
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
   overflow-wrap: anywhere;
   background:
     linear-gradient(var(--ui-dlgc-surface) 0 0) top / 100% 2px no-repeat local,
