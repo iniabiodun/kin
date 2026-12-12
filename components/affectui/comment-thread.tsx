@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
+import { PassageQuote } from "@/components/editor/PassageQuote";
 
 /*
  * Comment Thread – one comment with its replies, including an assistant that reports what it did, in a single
@@ -24,6 +25,8 @@ export type ThreadMessage = {
   note?: string;
   /** Kin addition: keeps the same element when a streaming reply is replaced by its saved version */
   renderKey?: string;
+  /** Kin addition: highlighted draft passage this message refers to */
+  quote?: string;
 };
 
 /** Kin addition: handed to onReply so a reply can arrive as a stream */
@@ -68,19 +71,27 @@ export type CommentThreadProps = {
    * Called with every new reply. Return a message (or a promise of one) to let the assistant answer;
    * return nothing to just post the reply.
    */
-  onReply?: (text: string, stream: ReplyStream) => ThreadMessage | Promise<ThreadMessage | void> | void;
+  onReply?: (
+    text: string,
+    stream: ReplyStream,
+    meta?: { quote?: string },
+  ) => ThreadMessage | Promise<ThreadMessage | void> | void;
   onClose?: () => void;
   className?: string;
   /** Kin addition: composer placeholder. Defaults to "Reply, or ask @<assistant>…" or "Add comment…" */
   placeholder?: string;
   /** Kin addition: lets the parent send a message from outside, e.g. a starter prompt */
   ref?: Ref<CommentThreadHandle>;
+  /** Kin addition: pending highlighted passage shown as a dismissible chip above the composer */
+  passage?: string | null;
+  /** Kin addition: clear the pending passage chip */
+  onPassageClear?: () => void;
 };
 
 /** Kin addition: imperative controls for CommentThread */
 export type CommentThreadHandle = {
   /** Sends text as if it were typed into the composer; ignored while the assistant is thinking */
-  send: (text: string) => void;
+  send: (text: string, quote?: string) => void;
   /** Puts text in the composer without sending it */
   setDraft: (text: string) => void;
   /** Moves focus to the composer */
@@ -122,6 +133,8 @@ export function CommentThread({
   className,
   placeholder,
   ref,
+  passage = null,
+  onPassageClear,
 }: CommentThreadProps) {
   const [messages, setMessages] = useState(initial);
   // Assistant replies that are there from the start come in a beat after the comment above them
@@ -134,6 +147,8 @@ export function CommentThread({
   const [now, setNow] = useState(() => Date.now());
   const listRef = useRef<HTMLDivElement>(null);
   const morphRef = useSmoothHeight(listRef);
+  const passageRef = useRef(passage);
+  passageRef.current = passage;
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -158,13 +173,15 @@ export function CommentThread({
     if (list.scrollHeight - list.scrollTop - list.clientHeight < 120) list.scrollTo({ top: list.scrollHeight });
   }, [streamingText]);
 
-  const send = async (override?: string) => {
+  const send = async (override?: string, quoteOverride?: string) => {
     const text = (override ?? draft).trim();
     if (!text || thinking) return;
+    const quote = (quoteOverride ?? passageRef.current)?.trim() || undefined;
     setDraft("");
+    if (quote) onPassageClear?.();
     setNow(Date.now());
     lockHeight(true);
-    setMessages((m) => [...m, { id: `m-${Date.now()}`, author: currentUser, createdAt: Date.now(), text }]);
+    setMessages((m) => [...m, { id: `m-${Date.now()}`, author: currentUser, createdAt: Date.now(), text, quote }]);
     // Streamed replies: the first words replace the thinking state, later words add to the same message
     const stream: ReplyStream = {
       append: (delta) => {
@@ -182,7 +199,7 @@ export function CommentThread({
         });
       },
     };
-    const answer = onReply?.(text, stream);
+    const answer = onReply?.(text, stream, quote ? { quote } : undefined);
     if (!answer) return;
     setThinking(true);
     try {
@@ -209,8 +226,8 @@ export function CommentThread({
   const sendRef = useRef(send);
   sendRef.current = send;
   useImperativeHandle(ref, () => ({
-    send: (text: string) => {
-      void sendRef.current(text);
+    send: (text: string, quote?: string) => {
+      void sendRef.current(text, quote);
     },
     setDraft: (text: string) => setDraft(text),
     focus: () => listRef.current?.closest(".ui-ct")?.querySelector<HTMLInputElement>(".ui-ct__input")?.focus(),
@@ -268,6 +285,11 @@ export function CommentThread({
                     {ago(+m.createdAt, now)}
                   </time>
                 </div>
+                {m.quote && (
+                  <PassageQuote className="ui-ct__quote" dir="auto">
+                    {m.quote}
+                  </PassageQuote>
+                )}
                 {m.text && (
                   <p className="ui-ct__text" dir="auto">
                     {command ? (
@@ -331,6 +353,15 @@ export function CommentThread({
         </div>
         </div>
 
+        {passage && (
+          <PassageQuote
+            variant="chip"
+            className="ui-ct__passage"
+            onClear={onPassageClear}
+          >
+            {passage}
+          </PassageQuote>
+        )}
         <form
           className="ui-ct__composer"
           onSubmit={(e) => {
@@ -518,6 +549,20 @@ img.ui-ct__avatar { box-shadow: 0 0 0 1px var(--ui-ct-avatar-ring); }
 .ui-ct__name { min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
 .ui-ct__time { flex: none; margin-left: auto; white-space: nowrap; font-size: 12.5px; color: var(--ui-ct-muted); font-variant-numeric: tabular-nums; }
 .ui-ct__text { margin: 8px 0 0; font-size: 14px; line-height: 21px; overflow-wrap: anywhere; white-space: pre-line; text-align: start; color: var(--ui-ct-text); }
+.ui-ct__quote { margin: 8px 0 0; }
+.ui-ct__quote .kin-passage__text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ui-ct__passage { margin: 0 6px 2px; }
+.ui-ct__passage .kin-passage__text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .ui-ct__command { color: var(--ui-ct-muted); }
 
 .ui-ct__status { margin-top: 8px; }

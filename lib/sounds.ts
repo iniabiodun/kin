@@ -148,3 +148,15 @@ export const settingsCues = {
   /** Confirm sounds are on with a subtle tap */
   confirmSoundsOn: () => safePlay('toggle', { emphasis: 'subtle', volume: 0.5 }),
 };
+
+/**
+ * Highlight → Ask Kin floating UI cues
+ */
+export const askKinCues = {
+  /** Open Ask Kin from a text selection */
+  select: () => safePlay('select', { emphasis: 'subtle', volume: 0.5 }),
+  /** Send a quick prompt or one-tap nudge */
+  tap: () => safePlay('tap', { emphasis: 'subtle', volume: 0.55 }),
+  /** Dismiss the floating Ask Kin card */
+  close: () => safePlay('close', { emphasis: 'subtle', volume: 0.4 }),
+};

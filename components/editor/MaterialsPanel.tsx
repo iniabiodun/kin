@@ -1,9 +1,12 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { Upload, Link2, FileText, Plus, BookOpen } from 'lucide-react';
-import { SlidingTabs } from '@/components/ui/SlidingTabs';
 import { SavedRow } from '@/components/ui/SuccessCheck';
+import { Button } from '@/components/ui/button-clean';
+import { Badge } from '@/components/ui/badge-clean';
+import { Dialog } from '@/components/ui/dialog-clean';
+import { EmptyState } from '@/components/ui/empty-state-clean';
 import { getConfig, addMaterial, type Material } from '@/lib/github-store';
 
 interface MaterialsPanelProps {
@@ -14,6 +17,24 @@ interface MaterialsPanelProps {
 
 type TabType = 'all' | 'sources' | 'notes';
 
+function typeLabel(type: Material['type']): string {
+  if (type === 'source') return 'Source';
+  if (type === 'style-guide') return 'Style';
+  return 'Note';
+}
+
+function TypeIcon({ type }: { type: Material['type'] }) {
+  if (type === 'source') return <Link2 className="w-3.5 h-3.5" aria-hidden />;
+  if (type === 'style-guide') return <BookOpen className="w-3.5 h-3.5" aria-hidden />;
+  return <FileText className="w-3.5 h-3.5" aria-hidden />;
+}
+
+function previewText(content: string, max = 110): string {
+  const oneLine = content.replace(/\s+/g, ' ').trim();
+  if (oneLine.length <= max) return oneLine;
+  return `${oneLine.slice(0, max).trimEnd()}…`;
+}
+
 export function MaterialsPanel({ articleId, materials: initialMaterials, onMaterialsChange }: MaterialsPanelProps) {
   const [activeTab, setActiveTab] = useState<TabType>('all');
   const [materials, setMaterials] = useState(initialMaterials);
@@ -22,7 +43,12 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
   const [noteContent, setNoteContent] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
-  
+  const [reader, setReader] = useState<Material | null>(null);
+
+  useEffect(() => {
+    setMaterials(initialMaterials);
+  }, [initialMaterials]);
+
   useEffect(() => {
     if (!saved) return;
     const t = window.setTimeout(() => setSaved(null), 3200);
@@ -58,50 +84,81 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
     }
   }, [articleId, noteTitle, noteContent, isSaving, materials, onMaterialsChange]);
 
-  const filteredMaterials = materials.filter(m => {
-    if (activeTab === 'all') return true;
-    if (activeTab === 'sources') return m.type === 'source';
-    if (activeTab === 'notes') return m.type === 'note';
-    return true;
-  });
+  const filteredMaterials = useMemo(
+    () =>
+      materials.filter(m => {
+        if (activeTab === 'all') return true;
+        if (activeTab === 'sources') return m.type === 'source' || m.type === 'style-guide';
+        if (activeTab === 'notes') return m.type === 'note';
+        return true;
+      }),
+    [materials, activeTab],
+  );
 
-  const tabs: { value: TabType; label: string }[] = [
+  const filters: { value: TabType; label: string }[] = [
     { value: 'all', label: 'All' },
     { value: 'sources', label: 'Sources' },
-    { value: 'notes', label: 'Notes' },
+    { value: 'notes', label: 'Scraps' },
   ];
+
+  const addActions = (
+    <div className="kin-materials__dock">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="kin-materials__action"
+        icon={<Upload className="w-3.5 h-3.5" />}
+      >
+        Add source
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="kin-materials__action"
+        icon={<Plus className="w-3.5 h-3.5" />}
+        onClick={() => setShowAddNote(true)}
+      >
+        Add note
+      </Button>
+    </div>
+  );
 
   return (
     <div className="kin-materials">
-      <div className="kin-materials__bar">
-        <SlidingTabs label="Filter materials" value={activeTab} onChange={setActiveTab} items={tabs} />
+      <div className="kin-materials__bar" role="toolbar" aria-label="Filter materials">
+        {filters.map(f => (
+          <button
+            key={f.value}
+            type="button"
+            className="kin-materials__chip"
+            aria-pressed={activeTab === f.value}
+            onClick={() => setActiveTab(f.value)}
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
 
       {saved && <SavedRow key={saved} title="Note saved" detail={saved} />}
 
-      <div className="kin-materials__card">
+      <div className="kin-materials__scroll">
         {materials.length === 0 && !showAddNote && (
-          <div className="kin-materials__empty">
-            <span className="kin-materials__empty-mark">
-              <BookOpen className="w-5 h-5" />
-            </span>
-            <p className="kin-materials__empty-title">Nothing saved yet</p>
-            <p className="kin-materials__empty-text">Keep research, notes and style guides here. Ellis reads everything you add.</p>
-            <div className="kin-materials__actions">
-              <button type="button" className="kin-chip kin-chip--icon">
-                <Upload className="w-3.5 h-3.5" />
-                Add source
-              </button>
-              <button type="button" className="kin-chip kin-chip--icon" onClick={() => setShowAddNote(true)}>
-                <FileText className="w-3.5 h-3.5" />
-                Add note
-              </button>
-            </div>
-          </div>
+          <EmptyState
+            className="kin-materials__empty"
+            bare
+            tall
+            title="Nothing saved yet"
+            text="Keep research, notes and style guides here. Kin reads everything you add."
+            icon={<BookOpen className="w-5 h-5" />}
+            action={addActions}
+          />
         )}
 
         {showAddNote && (
           <div className="kin-materials__form">
+            <p className="kin-materials__form-title">New note</p>
             <label htmlFor="kin-note-title" className="kin-label">Note title</label>
             <input
               id="kin-note-title"
@@ -120,9 +177,10 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
               className="kin-input kin-materials__textarea"
             />
             <div className="kin-materials__form-actions">
-              <button
+              <Button
                 type="button"
-                className="kin-btn kin-btn--secondary"
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   setShowAddNote(false);
                   setNoteTitle('');
@@ -130,15 +188,16 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
                 }}
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                size="sm"
                 onClick={handleAddNote}
                 disabled={!noteTitle.trim() || !noteContent.trim() || isSaving}
-                className="kin-btn"
+                loading={isSaving}
               >
                 {isSaving ? 'Saving…' : 'Save note'}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -146,43 +205,64 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
         {!showAddNote && materials.length > 0 && (
           <ul className="kin-materials__list">
             {filteredMaterials.map((material) => (
-              <li key={material.id} className="kin-materials__item">
-                <span className="kin-materials__icon">
-                  {material.type === 'source' ? (
-                    <Link2 className="w-4 h-4" />
-                  ) : material.type === 'style-guide' ? (
-                    <BookOpen className="w-4 h-4" />
-                  ) : (
-                    <FileText className="w-4 h-4" />
-                  )}
-                </span>
-                <div className="kin-materials__text">
-                  <p className="kin-materials__name">{material.title}</p>
-                  <p className="kin-materials__preview">
-                    {material.content.slice(0, 80)}{material.content.length > 80 ? '…' : ''}
-                  </p>
-                </div>
+              <li key={material.id} className="kin-materials__li">
+                <button
+                  type="button"
+                  className="kin-materials__row"
+                  onClick={() => setReader(material)}
+                >
+                  <span className="kin-materials__icon">
+                    <TypeIcon type={material.type} />
+                  </span>
+                  <span className="kin-materials__copy">
+                    <span className="kin-materials__title-row">
+                      <span className="kin-materials__name">{material.title}</span>
+                      <Badge tone="neutral" size="sm" className="kin-materials__type">
+                        {typeLabel(material.type)}
+                      </Badge>
+                    </span>
+                    <span className="kin-materials__preview">{previewText(material.content)}</span>
+                  </span>
+                </button>
               </li>
             ))}
             {filteredMaterials.length === 0 && (
-              <li className="kin-materials__none">No {activeTab} yet.</li>
+              <li className="kin-materials__none">
+                No {activeTab === 'notes' ? 'scraps' : activeTab} yet.
+              </li>
             )}
           </ul>
         )}
       </div>
 
-      {!showAddNote && materials.length > 0 && (
-        <div className="kin-materials__dock">
-          <button type="button" className="kin-chip kin-chip--icon">
-            <Upload className="w-3.5 h-3.5" />
-            Add source
-          </button>
-          <button type="button" className="kin-chip kin-chip--icon" onClick={() => setShowAddNote(true)}>
-            <Plus className="w-3.5 h-3.5" />
-            Add note
-          </button>
-        </div>
-      )}
+      {!showAddNote && materials.length > 0 && addActions}
+
+      <Dialog
+        open={reader != null}
+        onOpenChange={(next) => {
+          if (!next) setReader(null);
+        }}
+        title={reader?.title ?? 'Material'}
+        description={reader ? typeLabel(reader.type) : undefined}
+        size="md"
+        className="kin-materials__dialog"
+        footer={
+          <Button type="button" variant="secondary" size="sm" onClick={() => setReader(null)}>
+            Close
+          </Button>
+        }
+      >
+        {reader && (
+          <div className="kin-materials__reader">
+            <p className="kin-materials__reader-body">{reader.content}</p>
+            {reader.url && (
+              <a href={reader.url} target="_blank" rel="noreferrer" className="kin-materials__url">
+                {reader.url}
+              </a>
+            )}
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

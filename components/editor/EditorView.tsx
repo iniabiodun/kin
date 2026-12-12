@@ -5,12 +5,14 @@ import { useRouter, usePathname } from 'next/navigation';
 import { slideNavigate } from '@/components/PageSlide';
 import Link from 'next/link';
 import { 
-  ChevronRight, Sparkles, Paperclip, Clock, Trash2, Calendar, Hash, BookOpen
+  ChevronRight, Sparkles, Paperclip, Trash2, BookOpen
 } from 'lucide-react';
 import { motion, useSpring, AnimatePresence } from 'framer-motion';
-import { Editor } from './Editor';
-import { EllisSidebar, type EllisResult } from './EllisSidebar';
+import { Editor, type SelectionInfo } from './Editor';
+import { EllisSidebar, type EllisResult, type EllisTab, type SendMessageOptions } from './EllisSidebar';
+import { AskKinFloat } from './AskKinFloat';
 import { MaterialsPanel } from './MaterialsPanel';
+import { VariantSwitcher } from './VariantSwitcher';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SubtleNumber } from '@/components/ui/SubtleNumber';
 import { ReadItBack } from './ReadItBack';
@@ -18,8 +20,6 @@ import {
   getConfig,
   updateDraft,
   deleteDraft,
-  getEllisData,
-  saveEllisData,
   addBrainstormMessage,
   updateSuggestionStatus,
   type Draft,
@@ -28,6 +28,8 @@ import {
   type Material,
 } from '@/lib/github-store';
 import { streamEllis, cues } from '@/lib/browser-llm';
+import { askKinCues } from '@/lib/sounds';
+import { useStructureVariant } from '@/hooks/useStructureVariant';
 
 interface EditorViewProps {
   article: Draft & {
@@ -50,8 +52,6 @@ const SIDEBAR_DEFAULT_LG = 400;
 const SIDEBAR_DEFAULT_XL = 440;
 const SIDEBAR_STORAGE_KEY = 'ellis-sidebar-width';
 const RUBBER_BAND_RESISTANCE = 0.3;
-const EDITOR_CARD_MAX = 760;
-const EDITOR_PANEL_GAP = 24;
 
 function getDefaultWidth(): number {
   if (typeof window === 'undefined') return SIDEBAR_DEFAULT_LG;
@@ -76,6 +76,7 @@ function useReducedMotion(): boolean {
 export function EditorView({ article }: EditorViewProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const { value: structure, setVariant: setStructure } = useStructureVariant();
   const [title, setTitle] = useState(article.title);
   const [content, setContent] = useState(article.content || '');
   const [status, setStatus] = useState(article.status);
@@ -83,9 +84,16 @@ export function EditorView({ article }: EditorViewProps) {
   const [suggestions, setSuggestions] = useState(article.suggestions);
   const [materials, setMaterials] = useState(article.materials);
   const [isSaving, setIsSaving] = useState(false);
-  const [rightPanel, setRightPanel] = useState<'ellis' | 'materials'>('ellis');
+  const [rightPanel, setRightPanel] = useState<EllisTab>('ellis');
   const [showMobilePanel, setShowMobilePanel] = useState(false);
   const [sheetShown, setSheetShown] = useState(false);
+  const [selection, setSelection] = useState<SelectionInfo | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
+  const [pendingPassage, setPendingPassage] = useState<string | null>(null);
+  const [focusComposerKey, setFocusComposerKey] = useState(0);
+  const [queuedAsk, setQueuedAsk] = useState<{ prompt: string; quote: string } | null>(null);
+  const selectionRef = useRef<SelectionInfo | null>(null);
+  selectionRef.current = selection;
   
   useEffect(() => {
     if (!showMobilePanel) {
@@ -110,23 +118,19 @@ export function EditorView({ article }: EditorViewProps) {
   const [isHoveringHandle, setIsHoveringHandle] = useState(false);
   const [handleScale, setHandleScale] = useState(1);
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const liveWidthRef = useRef(targetWidth);
 
-  const [viewportWidth, setViewportWidth] = useState(0);
-  useEffect(() => {
-    const onResize = () => setViewportWidth(window.innerWidth);
-    onResize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-  const sideMargin =
-    viewportWidth >= 1024
-      ? Math.max(0, (viewportWidth - targetWidth - EDITOR_CARD_MAX - EDITOR_PANEL_GAP) / 2)
-      : 0;
-
-  const springWidth = useSpring(targetWidth, {
+  const springWidth = useSpring(SIDEBAR_DEFAULT_LG, {
     stiffness: reducedMotion ? 1000 : 400,
     damping: reducedMotion ? 100 : 35,
   });
+
+  const setSidebarWidth = useCallback((width: number, { jump = false }: { jump?: boolean } = {}) => {
+    liveWidthRef.current = width;
+    setTargetWidth(width);
+    if (jump) springWidth.jump(width);
+    else springWidth.set(width);
+  }, [springWidth]);
 
   const handleHeight = useSpring(isResizing ? 80 : 40, {
     stiffness: 400,
@@ -138,15 +142,12 @@ export function EditorView({ article }: EditorViewProps) {
     if (stored) {
       const width = parseInt(stored, 10);
       if (width >= SIDEBAR_MIN_WIDTH && width <= SIDEBAR_MAX_WIDTH) {
-        setTargetWidth(width);
-        springWidth.jump(width);
+        setSidebarWidth(width, { jump: true });
+        return;
       }
-    } else {
-      const defaultWidth = getDefaultWidth();
-      setTargetWidth(defaultWidth);
-      springWidth.jump(defaultWidth);
     }
-  }, [springWidth]);
+    setSidebarWidth(getDefaultWidth(), { jump: true });
+  }, [setSidebarWidth]);
 
   const calculateRubberBandWidth = useCallback((rawWidth: number): number => {
     if (rawWidth < SIDEBAR_MIN_WIDTH) {
@@ -164,54 +165,72 @@ export function EditorView({ article }: EditorViewProps) {
     return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, width));
   }, []);
 
-  const handleResizeStart = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsResizing(true);
-    setHandleScale(1.15);
-    setTimeout(() => setHandleScale(1), 100);
-    resizeRef.current = {
-      startX: e.clientX,
-      startWidth: targetWidth,
-    };
-  }, [targetWidth]);
-
   const handleDoubleClick = useCallback(() => {
     const defaultWidth = getDefaultWidth();
-    setTargetWidth(defaultWidth);
+    setSidebarWidth(defaultWidth, { jump: true });
     localStorage.setItem(SIDEBAR_STORAGE_KEY, defaultWidth.toString());
-  }, []);
+  }, [setSidebarWidth]);
 
-  useEffect(() => {
-    if (!isResizing) return;
+  // Attach move/up on the gesture itself so the first pixels of a drag are not lost
+  // waiting for a React effect. Right sidebar: drag left widens, drag right narrows.
+  const handleResizePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.buttons !== 1) return;
+    e.preventDefault();
+    const target = e.currentTarget;
+    try {
+      if (typeof e.pointerId === 'number') target.setPointerCapture(e.pointerId);
+    } catch {
+      /* some environments reject capture; mouse listeners below still work */
+    }
+    setIsResizing(true);
+    setHandleScale(1.15);
+    window.setTimeout(() => setHandleScale(1), 100);
 
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!resizeRef.current) return;
-      const delta = resizeRef.current.startX - e.clientX;
-      const rawWidth = resizeRef.current.startWidth + delta;
-      const rubberBandedWidth = calculateRubberBandWidth(rawWidth);
-      setTargetWidth(rubberBandedWidth);
+    const startX = e.clientX;
+    const startWidth = liveWidthRef.current;
+    resizeRef.current = { startX, startWidth };
+
+    const previousCursor = document.body.style.cursor;
+    const previousUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const onMove = (ev: PointerEvent | MouseEvent) => {
+      const delta = startX - ev.clientX;
+      const rubberBandedWidth = calculateRubberBandWidth(startWidth + delta);
+      // Jump while dragging so the edge tracks the pointer 1:1
+      setSidebarWidth(rubberBandedWidth, { jump: true });
     };
 
-    const handleMouseUp = () => {
+    const onUp = (ev: PointerEvent | MouseEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      try {
+        if ('pointerId' in ev && typeof ev.pointerId === 'number') {
+          target.releasePointerCapture(ev.pointerId);
+        }
+      } catch {
+        /* already released */
+      }
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = previousUserSelect;
       setIsResizing(false);
-      const clampedWidth = clampWidth(targetWidth);
-      setTargetWidth(clampedWidth);
+      const clampedWidth = clampWidth(liveWidthRef.current);
+      setSidebarWidth(clampedWidth);
       localStorage.setItem(SIDEBAR_STORAGE_KEY, clampedWidth.toString());
       resizeRef.current = null;
     };
 
-    document.addEventListener('mousemove', handleMouseMove);
-    document.addEventListener('mouseup', handleMouseUp);
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-
-    return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-  }, [isResizing, targetWidth, calculateRubberBandWidth, clampWidth]);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    // Mouse fallbacks — Playwright and some browsers emit move/up as mouse events only
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }, [calculateRubberBandWidth, clampWidth, setSidebarWidth]);
 
   const wordCount = content.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
   const readTime = Math.max(1, Math.ceil(wordCount / 200));
@@ -256,16 +275,23 @@ export function EditorView({ article }: EditorViewProps) {
     saveArticle({ status: newStatus as Draft['status'] });
   }, [saveArticle]);
 
-  const handleEllisMessage = useCallback(async (message: string, onDelta: (text: string) => void): Promise<EllisResult> => {
+  const handleEllisMessage = useCallback(async (
+    message: string,
+    onDelta: (text: string) => void,
+    options?: SendMessageOptions,
+  ): Promise<EllisResult> => {
     const config = getConfig();
     if (!config) {
       return { status: 'unavailable' };
     }
 
+    const quotedText = options?.quotedText?.trim() || undefined;
+
     const userMessage = await addBrainstormMessage(config, article.id, {
       articleId: article.id,
       role: 'user',
       content: message,
+      ...(quotedText ? { quotedText } : {}),
     });
     setMessages(prev => [...prev, userMessage]);
 
@@ -276,6 +302,7 @@ export function EditorView({ article }: EditorViewProps) {
       {
         articleTitle: title,
         articleContent: content,
+        selectedPassage: quotedText,
         previousMessages: messages.slice(-10).map(m => ({
           role: (m.role === 'assistant' || m.role === 'ellis-bot' ? 'assistant' : 'user') as 'user' | 'assistant',
           content: m.content,
@@ -304,21 +331,57 @@ export function EditorView({ article }: EditorViewProps) {
     return { status: 'unavailable' };
   }, [article.id, title, content, messages]);
 
-  const handleAcceptSuggestion = useCallback(async (id: string) => {
-    const suggestion = suggestions.find(s => s.id === id);
-    if (!suggestion) return;
-
-    if (!suggestion.selectedText || !suggestion.suggestedText) return;
-    const newContent = content.replace(suggestion.selectedText, suggestion.suggestedText);
-    setContent(newContent);
-    setSuggestions(prev => prev.filter(s => s.id !== id));
-    
-    const config = getConfig();
-    if (config) {
-      await updateSuggestionStatus(config, article.id, id, 'accepted');
-      await saveArticle({ content: newContent });
+  const openKinSidebar = useCallback(() => {
+    setRightPanel('ellis');
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setShowMobilePanel(true);
     }
-  }, [article.id, content, suggestions, saveArticle]);
+  }, []);
+
+  const handleAskFromSelection = useCallback((prompt: string) => {
+    const passage = selectionRef.current?.text;
+    if (!passage) return;
+    setAskOpen(false);
+    setPendingPassage(null);
+    openKinSidebar();
+    setQueuedAsk({ prompt, quote: passage });
+  }, [openKinSidebar]);
+
+  const handleReferenceInSidebar = useCallback(() => {
+    const passage = selectionRef.current?.text;
+    if (!passage) return;
+    setAskOpen(false);
+    setPendingPassage(passage);
+    openKinSidebar();
+    setFocusComposerKey(k => k + 1);
+  }, [openKinSidebar]);
+
+  const handleSelectionChange = useCallback((next: SelectionInfo | null) => {
+    if (askOpen && next === null) {
+      // Keep the last selection while the Ask Kin card holds focus
+      return;
+    }
+    setSelection(next);
+    if (!next) setAskOpen(false);
+  }, [askOpen]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') return;
+      const sel = selectionRef.current;
+      if (!sel?.text.trim()) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, [contenteditable="true"]') && !target.closest('.ProseMirror')) {
+        // Allow Cmd+K inside the Ask Kin card / sidebar composer to behave normally
+        if (!target.closest('.kin-ask-float')) return;
+      }
+      e.preventDefault();
+      askKinCues.select();
+      setAskOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const handleRejectSuggestion = useCallback(async (id: string) => {
     setSuggestions(prev => prev.filter(s => s.id !== id));
@@ -327,17 +390,6 @@ export function EditorView({ article }: EditorViewProps) {
       await updateSuggestionStatus(config, article.id, id, 'rejected');
     }
   }, [article.id]);
-
-  const handleRejectAll = useCallback(async () => {
-    const pendingIds = suggestions.filter(s => s.status === 'pending').map(s => s.id);
-    setSuggestions([]);
-    const config = getConfig();
-    if (config) {
-      for (const id of pendingIds) {
-        await updateSuggestionStatus(config, article.id, id, 'rejected');
-      }
-    }
-  }, [article.id, suggestions]);
 
   const handleSuggestionDone = useCallback(async (id: string, finalText: string) => {
     const suggestion = suggestions.find(s => s.id === id);
@@ -380,8 +432,6 @@ export function EditorView({ article }: EditorViewProps) {
     });
   };
 
-  const currentStatus = STATUS_OPTIONS.find(s => s.value === status) || STATUS_OPTIONS[0];
-
   const sidebarProps = {
     messages,
     suggestions,
@@ -391,6 +441,11 @@ export function EditorView({ article }: EditorViewProps) {
     tab: rightPanel,
     onTabChange: setRightPanel,
     materials: <MaterialsPanel articleId={article.id} materials={materials} onMaterialsChange={setMaterials} />,
+    pendingPassage,
+    onPendingPassageClear: () => setPendingPassage(null),
+    focusComposerKey,
+    queuedAsk,
+    onQueuedAskConsumed: () => setQueuedAsk(null),
   };
 
   if (showSpread) {
@@ -406,75 +461,146 @@ export function EditorView({ article }: EditorViewProps) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row" style={{ background: 'var(--kin-cotton)' }}>
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="kin-editor-head sticky top-0 z-30 px-4 py-3" style={{ background: 'var(--kin-cotton)' }}>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm min-w-0">
-              <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
-                Desk
-              </Link>
-              <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }} />
-              <span className="truncate" style={{ color: 'var(--kin-ink)' }}>
-                {title || 'Untitled'}
-              </span>
+    <div
+      className="kin-desk min-h-screen flex flex-col lg:flex-row"
+      data-structure={structure}
+      style={{ background: 'var(--kin-cotton)' }}
+    >
+      <div className="flex-1 flex min-w-0">
+        {/* Left margin rail — full original Details, book-margin quiet */}
+        <aside className="kin-rail hidden xl:flex" aria-label="Details" data-collapsible={structure === 'atelier' || undefined}>
+          <div className="kin-rail__inner">
+            <p className="kin-rail__kicker">Details</p>
+
+            <div className="kin-rail__block">
+              <span className="kin-rail__label">Status</span>
+              <label className="kin-rail__status">
+                <span className="kin-status-dot" data-status={status} aria-hidden="true" />
+                <select
+                  value={status}
+                  onChange={(e) => handleStatusChange(e.target.value)}
+                  className="kin-rail__select"
+                >
+                  {STATUS_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setShowSpread(true)}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs transition-colors"
-                style={{ 
-                  color: 'var(--kin-ink-soft)', 
-                  border: '1px solid var(--kin-line)',
-                }}
-                title="Read it back"
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                Read it back
-              </button>
-              {isSaving && (
-                <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
-              )}
+
+            <div className="kin-rail__block">
+              <span className="kin-rail__label">Words</span>
+              <p className="kin-rail__value"><SubtleNumber value={wordCount} /></p>
             </div>
+
+            <div className="kin-rail__block">
+              <span className="kin-rail__label">Read</span>
+              <p className="kin-rail__value">{readTime} min</p>
+            </div>
+
+            <div className="kin-rail__block">
+              <span className="kin-rail__label">Created</span>
+              <p className="kin-rail__value">{formatDate(article.createdAt)}</p>
+            </div>
+
+            <div className="kin-rail__block">
+              <span className="kin-rail__label">Updated</span>
+              <p className="kin-rail__value">{formatDate(article.updatedAt)}</p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="kin-rail__delete"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Delete draft
+            </button>
           </div>
-        </header>
+        </aside>
 
-        <div className="kin-editor-main flex-1 px-4 pb-24 lg:pb-8">
-          <div className="kin-editor-card">
-            <div className="panel p-6 sm:p-8">
-              <textarea
-                rows={1}
-                value={title}
-                onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
-                onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
-                placeholder="Title"
-                aria-label="Title"
-                className="kin-title w-full border-none bg-transparent mb-6"
-              />
+        <div className="flex-1 flex flex-col min-w-0">
+          <header className="kin-editor-head sticky top-0 z-30 px-4 py-3" style={{ background: 'var(--kin-cotton)' }}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm min-w-0">
+                <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
+                  Desk
+                </Link>
+                <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }} />
+                <span className="truncate" style={{ color: 'var(--kin-ink)' }}>
+                  {title || 'Untitled'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowSpread(true)}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs transition-colors"
+                  style={{ 
+                    color: 'var(--kin-ink-soft)', 
+                    border: '1px solid var(--kin-line)',
+                  }}
+                  title="Read it back"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  Read it back
+                </button>
+                {isSaving && (
+                  <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
+                )}
+              </div>
+            </div>
+          </header>
 
-              <Editor
-                content={content}
-                onChange={handleContentChange}
-              />
+          <div className="kin-editor-main flex-1 px-4 pb-24 lg:pb-8">
+            <div className="kin-editor-card">
+              <div className="panel p-6 sm:p-8">
+                <textarea
+                  rows={1}
+                  value={title}
+                  onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                  placeholder="Title"
+                  aria-label="Title"
+                  className="kin-title w-full border-none bg-transparent mb-6"
+                />
+
+                <Editor
+                  content={content}
+                  onChange={handleContentChange}
+                  onSelectionChange={handleSelectionChange}
+                  pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
+                />
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      <AskKinFloat
+        selection={selection}
+        open={askOpen}
+        onOpen={() => setAskOpen(true)}
+        onClose={() => setAskOpen(false)}
+        onAsk={handleAskFromSelection}
+        onReferenceInSidebar={handleReferenceInSidebar}
+      />
 
       <motion.aside 
         className="kin-aside hidden lg:flex flex-col h-screen sticky top-0 relative"
         style={{ 
           width: springWidth,
           flexShrink: 0,
-          marginRight: sideMargin,
         }}
       >
         <div
-          className="absolute left-0 top-0 bottom-0 w-4 cursor-col-resize z-10 flex items-center justify-start"
-          onMouseDown={handleResizeStart}
+          className="absolute left-0 top-0 bottom-0 w-4 cursor-col-resize z-20 flex items-center justify-start touch-none"
+          onPointerDown={handleResizePointerDown}
           onMouseEnter={() => setIsHoveringHandle(true)}
           onMouseLeave={() => !isResizing && setIsHoveringHandle(false)}
           onDoubleClick={handleDoubleClick}
+          aria-label="Resize sidebar"
+          role="separator"
+          aria-orientation="vertical"
         >
           <motion.div 
             className="rounded-full"
@@ -494,39 +620,9 @@ export function EditorView({ article }: EditorViewProps) {
           />
         </div>
 
-        <div className="kin-surface flex-1 min-h-0">
+        <div className="kin-aside__body flex-1 min-h-0">
           <EllisSidebar {...sidebarProps} />
         </div>
-
-        <section className="kin-surface kin-details" aria-label="Details">
-          <h4 className="kin-details__title">Details</h4>
-          <dl className="kin-details__rows">
-            <DetailRow icon={<span className="kin-status-dot" data-status={status} aria-hidden="true" />} label="Status">
-              <select
-                value={status}
-                onChange={(e) => handleStatusChange(e.target.value)}
-                className="kin-details__select"
-              >
-                {STATUS_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </DetailRow>
-            <DetailRow icon={<Hash className="w-4 h-4" />} label="Words">
-              <SubtleNumber value={wordCount} />
-            </DetailRow>
-            <DetailRow icon={<Clock className="w-4 h-4" />} label="Read">
-              {readTime} min
-            </DetailRow>
-            <DetailRow icon={<Calendar className="w-4 h-4" />} label="Updated">
-              {formatDate(article.updatedAt)}
-            </DetailRow>
-          </dl>
-          <button type="button" onClick={() => setConfirmDelete(true)} className="kin-details__delete">
-            <Trash2 className="w-4 h-4" />
-            Delete draft
-          </button>
-        </section>
       </motion.aside>
 
       <div
@@ -541,6 +637,13 @@ export function EditorView({ article }: EditorViewProps) {
         >
           <Paperclip className="w-4 h-4" />
           Materials
+        </button>
+        <button
+          type="button"
+          className="kin-dock__btn"
+          onClick={() => { setRightPanel('notes'); setShowMobilePanel(true); }}
+        >
+          Notes
         </button>
         <button
           type="button"
@@ -579,26 +682,9 @@ export function EditorView({ article }: EditorViewProps) {
       >
         "{title || 'Untitled'}" and your conversation with Ellis will be removed. This can't be undone.
       </ConfirmDialog>
+
+      <VariantSwitcher value={structure} onChange={setStructure} />
     </div>
   );
 }
 
-function DetailRow({ 
-  icon, 
-  label, 
-  children 
-}: { 
-  icon: React.ReactNode; 
-  label: string; 
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="kin-details__row">
-      <dt className="kin-details__label">
-        <span className="kin-details__icon">{icon}</span>
-        {label}
-      </dt>
-      <dd className="kin-details__value">{children}</dd>
-    </div>
-  );
-}

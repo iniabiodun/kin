@@ -1,15 +1,17 @@
 'use client';
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CommentThread, type ThreadMessage, type CommentThreadHandle, type ReplyStream } from '@/components/affectui/comment-thread';
 import { EllisOrb, OrbStateProvider, type OrbState } from './EllisOrb';
-import { SlidingTabs } from '@/components/ui/SlidingTabs';
+import { UnderlineTabs } from '@/components/ui/UnderlineTabs';
 import { SavedRow } from '@/components/ui/SuccessCheck';
 import { InlineDiff } from '@/components/affectui/inline-diff';
+import { EmptyState } from '@/components/ui/empty-state-clean';
+import { Button } from '@/components/ui/button-clean';
 import type { BrainstormMessage, Suggestion } from '@/lib/github-store';
 import { cues } from '@/lib/browser-llm';
 
-export type EllisTab = 'ellis' | 'materials';
+export type EllisTab = 'ellis' | 'notes' | 'materials';
 
 export type EllisResult =
   | { status: 'done'; message: BrainstormMessage }
@@ -31,10 +33,18 @@ const STARTERS = [
 const OFFLINE_REPLY =
   "I can't answer right now, so nothing was saved from me. Your message is kept. Try again in a minute. — K.";
 
+export type SendMessageOptions = {
+  quotedText?: string;
+};
+
 interface EllisSidebarProps {
   messages: BrainstormMessage[];
   suggestions: Suggestion[];
-  onSendMessage: (message: string, onDelta: (text: string) => void) => Promise<EllisResult>;
+  onSendMessage: (
+    message: string,
+    onDelta: (text: string) => void,
+    options?: SendMessageOptions,
+  ) => Promise<EllisResult>;
   onSuggestionDone: (id: string, finalText: string) => void;
   onDismissSuggestion: (id: string) => void;
   tab: EllisTab;
@@ -42,6 +52,17 @@ interface EllisSidebarProps {
   materials: ReactNode;
   onClose?: () => void;
   variant?: 'panel' | 'sheet';
+  pendingPassage?: string | null;
+  onPendingPassageClear?: () => void;
+  focusComposerKey?: number;
+  queuedAsk?: { prompt: string; quote: string } | null;
+  onQueuedAskConsumed?: () => void;
+}
+
+function withKinSignoff(content: string): string {
+  const trimmed = content.trimEnd();
+  if (/(?:—|-)\s*K\.?\s*$/u.test(trimmed)) return trimmed;
+  return `${trimmed} — K.`;
 }
 
 function toThread(m: BrainstormMessage): ThreadMessage {
@@ -50,7 +71,8 @@ function toThread(m: BrainstormMessage): ThreadMessage {
     id: m.id,
     author: fromKin ? KIN : INI,
     createdAt: new Date(m.createdAt),
-    text: fromKin ? m.content + ' — K.' : m.content,
+    text: fromKin ? withKinSignoff(m.content) : m.content,
+    quote: m.quotedText,
   };
 }
 
@@ -65,6 +87,11 @@ export function EllisSidebar({
   materials,
   onClose,
   variant = 'panel',
+  pendingPassage = null,
+  onPendingPassageClear,
+  focusComposerKey = 0,
+  queuedAsk = null,
+  onQueuedAskConsumed,
 }: EllisSidebarProps) {
   const [initial] = useState(() => messages.map(toThread));
   const [started, setStarted] = useState(messages.length > 0);
@@ -86,21 +113,26 @@ export function EllisSidebar({
   const pending = useMemo(() => suggestions.filter(s => s.status === 'pending'), [suggestions]);
   const edits = pending.filter(s => s.type === 'edit' && s.selectedText && s.suggestedText);
   const notes = pending.filter(s => !(s.type === 'edit' && s.selectedText && s.suggestedText));
+  const openNotesCount = edits.length + notes.length;
 
   const reply = useCallback(
-    async (text: string, stream: ReplyStream): Promise<ThreadMessage> => {
+    async (text: string, stream: ReplyStream, meta?: { quote?: string }): Promise<ThreadMessage> => {
       setStarted(true);
       setCount(c => c + 1);
       setOrbState('thinking');
       cues.send();
       let firstWords = true;
-      const result = await onSendMessage(text, delta => {
-        if (firstWords) {
-          firstWords = false;
-          setOrbState('idle');
-        }
-        stream.append(delta);
-      });
+      const result = await onSendMessage(
+        text,
+        delta => {
+          if (firstWords) {
+            firstWords = false;
+            setOrbState('idle');
+          }
+          stream.append(delta);
+        },
+        meta?.quote ? { quotedText: meta.quote } : undefined,
+      );
       if (result.status === 'done') {
         setCount(c => c + 1);
         cues.reply();
@@ -131,17 +163,47 @@ export function EllisSidebar({
     return () => ro.disconnect();
   }, [tab]);
 
+  useEffect(() => {
+    if (!focusComposerKey) return;
+    const t = window.setTimeout(() => thread.current?.focus(), 80);
+    return () => window.clearTimeout(t);
+  }, [focusComposerKey, pendingPassage]);
+
+  useEffect(() => {
+    if (!queuedAsk) return;
+    const t = window.setTimeout(() => {
+      thread.current?.send(queuedAsk.prompt, queuedAsk.quote);
+      onQueuedAskConsumed?.();
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [queuedAsk, onQueuedAskConsumed]);
+
   const sendStarter = (text: string) => thread.current?.send(text);
+
+  const tabItems = [
+    { value: 'ellis' as const, label: 'Kin' },
+    {
+      value: 'notes' as const,
+      label: openNotesCount > 0 ? (
+        <span className="kin-ellis__tab-label">
+          Notes<span className="kin-ellis__tab-count"> · {openNotesCount}</span>
+        </span>
+      ) : (
+        'Notes'
+      ),
+    },
+    { value: 'materials' as const, label: 'Materials' },
+  ];
 
   return (
     <OrbStateProvider state={orbState}>
     <div className="kin-ellis" data-variant={variant} data-orb={orbState}>
       <div className="kin-ellis__head">
-        <SlidingTabs
+        <UnderlineTabs
           label="Side panel"
           value={tab}
           onChange={onTabChange}
-          items={[{ value: 'ellis', label: 'Kin' }, { value: 'materials', label: 'Materials' }]}
+          items={tabItems}
         />
         {tab === 'ellis' && count > 0 && (
           <span className="kin-ellis__count">
@@ -160,33 +222,52 @@ export function EllisSidebar({
       <div className="kin-ellis__materials" hidden={tab !== 'materials'}>
         {materials}
       </div>
-      <div className="kin-ellis__body" hidden={tab !== 'ellis'}>
-          {(edits.length > 0 || notes.length > 0 || applied.length > 0) && (
-            <div className="kin-ellis__suggestions">
-              {edits.map(s => (
-                <InlineDiff
-                  key={s.id}
-                  className="kin-ellis__diff"
-                  label={s.content ? `Kin · ${s.content}` : 'Suggested by Kin — K.'}
-                  original={s.selectedText ?? ''}
-                  suggested={s.suggestedText ?? ''}
-                  onDone={finalText => markApplied(s.id, s.content || 'Suggested edit', s.selectedText ?? '', finalText)}
-                />
-              ))}
-              {applied.map(a => (
-                <SavedRow key={a.id} title="Edit applied to your draft" detail={a.label} />
-              ))}
-              {notes.map(s => (
-                <div key={s.id} className="kin-note">
-                  <p className="kin-note__text">{s.content}</p>
-                  <button type="button" className="kin-note__dismiss" onClick={() => onDismissSuggestion(s.id)}>
-                    Dismiss
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
 
+      <div className="kin-ellis__notes" hidden={tab !== 'notes'}>
+        {(edits.length > 0 || notes.length > 0 || applied.length > 0) ? (
+          <div className="kin-ellis__suggestions kin-ellis__suggestions--page">
+            {edits.map(s => (
+              <InlineDiff
+                key={s.id}
+                className="kin-ellis__diff"
+                label={s.content ? `Kin · ${s.content}` : 'Suggested by Kin — K.'}
+                original={s.selectedText ?? ''}
+                suggested={s.suggestedText ?? ''}
+                onDone={finalText => markApplied(s.id, s.content || 'Suggested edit', s.selectedText ?? '', finalText)}
+              />
+            ))}
+            {applied.map(a => (
+              <SavedRow key={a.id} title="Edit applied to your draft" detail={a.label} />
+            ))}
+            {notes.map(s => (
+              <article key={s.id} className="kin-note">
+                <p className="kin-note__text">{s.content}</p>
+                <div className="kin-note__foot">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="kin-note__dismiss"
+                    onClick={() => onDismissSuggestion(s.id)}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            className="kin-ellis__notes-empty"
+            bare
+            tall
+            title="No open notes"
+            text="When Kin leaves margin notes or suggested edits, they land here — leaving the chat free to think."
+          />
+        )}
+      </div>
+
+      <div className="kin-ellis__body" hidden={tab !== 'ellis'}>
           <div className="kin-ellis__thread" ref={threadRef}>
             <CommentThread
               ref={thread}
@@ -196,6 +277,8 @@ export function EllisSidebar({
               currentUser={INI}
               assistant={KIN}
               onReply={reply}
+              passage={pendingPassage}
+              onPassageClear={onPendingPassageClear}
             />
             {!started && cardBox && (
               <div className="kin-ellis__empty" style={{ top: cardBox.top, height: cardBox.height }}>
