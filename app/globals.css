@@ -41,11 +41,12 @@
   --kin-red-pencil: #E24A1D;    /* Red-pencil accent — disciplined spark only */
   --kin-red-pencil-alt: #F54E00;
   /* Concentric radius scale — crisp & architectural, never bubbly */
-  --kin-radius-outer: 12px;     /* sheet, companion, modal */
+  --kin-radius-outer: 10px;     /* Folio studio frame + modal */
   --kin-radius-inner: 8px;      /* composer, cards, quote, inputs */
   --kin-radius-control: 6px;    /* Read / Close / filter chips */
   --kin-radius-badge: 5px;      /* tiny Source/Note/Style badges */
   --kin-radius: var(--kin-radius-outer);
+  --kin-companion-tint: #F9F7F3; /* whisper companion pane tint inside Folio frame */
 
   /* Legacy mappings for compatibility */
   --taste-ground: var(--kin-cotton);
@@ -2175,12 +2176,11 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   background: transparent;
 }
 @media (min-width: 1024px) {
-  /* Bottom inset matches the right column's 12px padding, so the edges line up at 12px from the viewport */
   .kin-editor-main.kin-editor-main { padding-bottom: var(--kin-s2); }
   .kin-editor-card {
     display: flex;
     flex-direction: column;
-    flex: 1 0 auto; /* fills the column on short drafts, grows with the text on long ones */
+    flex: 1 0 auto;
   }
   .kin-editor-card > .panel { flex: 1 1 auto; }
 }
@@ -2193,6 +2193,8 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   overflow: hidden;
   overscroll-behavior: none;
   overscroll-behavior-y: none;
+  display: flex;
+  flex-direction: column;
 }
 .kin-desk--editor > .kin-desk__workspace {
   flex: 1 1 auto;
@@ -2201,8 +2203,11 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   height: 100%;
   overflow: hidden;
   display: flex;
+  flex-direction: row;
+  align-items: stretch;
 }
-.kin-desk--editor .kin-desk__stage {
+/* Studio wraps top bar + writing + Kin companion (variants style the chrome) */
+.kin-desk--editor .kin-desk__studio {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
@@ -2211,24 +2216,33 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   flex-direction: column;
   overflow: hidden;
 }
+.kin-desk--editor .kin-desk__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  overflow: hidden;
+}
 .kin-desk--editor .kin-editor-head {
   flex: none;
   position: relative;
   top: auto;
   display: flex;
   align-items: center;
-  min-height: 50px;
-  height: 50px;
+  min-height: 48px;
+  height: 48px;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  background: var(--kin-cotton) !important;
+  background: transparent;
 }
 .kin-editor-head__read {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
+  height: 30px;
   padding: 0 10px;
   border-radius: var(--kin-radius-control);
   border: 1px solid rgba(0, 0, 0, 0.08);
@@ -2245,6 +2259,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 }
 .kin-desk--editor .kin-editor-main {
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -2253,8 +2268,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   -webkit-overflow-scrolling: touch;
 }
 .kin-desk--editor .kin-aside {
-  height: 100%;
-  max-height: 100%;
+  height: auto;
+  max-height: none;
+  align-self: stretch;
   position: relative;
   top: auto;
   overflow: hidden;
@@ -3595,13 +3611,30 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   --desk-gap: 0px;
 }
 
-/* ========== 1. editorial — Open Paper (clean continuous canvas + serif prose) ========== */
+/* ========== 1. editorial — Open Paper (100% opened up; zero floating boxes) ========== */
 .kin-desk[data-structure="editorial"] {
-  background: var(--kin-cotton) !important;
+  background: var(--kin-panel) !important;
+}
+.kin-desk[data-structure="editorial"] .kin-desk__workspace {
+  gap: 0;
+}
+.kin-desk[data-structure="editorial"] .kin-desk__studio {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--kin-panel);
+  overflow: hidden;
 }
 .kin-desk[data-structure="editorial"] .kin-editor-head {
-  background: var(--kin-cotton) !important;
+  background: var(--kin-panel) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: none !important;
+}
+.kin-desk[data-structure="editorial"] .kin-editor-main {
+  padding-left: 28px;
+  padding-right: 20px;
+  padding-top: 8px;
 }
 .kin-desk[data-structure="editorial"] .kin-editor-card > .panel {
   border: 0;
@@ -3610,14 +3643,20 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   border-radius: 0;
 }
 .kin-desk[data-structure="editorial"] .kin-aside {
+  border: 0;
   border-left: 1px solid rgba(0, 0, 0, 0.08);
-  background: transparent;
+  background: var(--kin-panel);
   margin: 0;
   border-radius: 0;
   box-shadow: none;
 }
 .kin-desk[data-structure="editorial"] .kin-rail {
-  padding-top: 96px;
+  width: 204px;
+  min-width: 200px;
+  max-width: 210px;
+  padding-top: 64px;
+  background: #F7F5F0;
+  border-right: 1px solid rgba(0, 0, 0, 0.08);
 }
 /* Ultra-refined typographic hierarchy: Details rail → draft → Kin companion */
 .kin-desk[data-structure="editorial"] .kin-rail__kicker {
@@ -3677,9 +3716,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="editorial"] .kin-note:hover {
   background: color-mix(in srgb, var(--kin-cotton-desk) 38%, transparent);
 }
-/* Composer: whisper top-lit sheen, no shadow / no harsh border */
 .kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__composer {
   border: 1px solid rgba(0, 0, 0, 0.09);
+  border-radius: var(--kin-radius-inner);
   background-color: var(--kin-panel);
   background-image: none;
   box-shadow: var(--kin-elev-float);
@@ -3693,6 +3732,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="editorial"] .kin-ellis .ui-ct__send {
   background: #171715 !important;
   color: var(--cta-ink) !important;
+  border-radius: var(--kin-radius-control);
 }
 .kin-desk[data-structure="editorial"] .kin-title,
 .kin-desk[data-structure="editorial"] .prose-editor,
@@ -3712,37 +3752,70 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   border-bottom-color: transparent;
 }
 
-/* ========== 2. folio — Recessed Folio (paper near-white elevation) ========== */
+/* ========== 2. folio — Recessed Folio (100% cleanly boxed-in studio frame) ========== */
 .kin-desk[data-structure="folio"] {
   background: var(--kin-cotton-desk) !important;
 }
-.kin-desk[data-structure="folio"] .kin-editor-head {
-  background: var(--kin-cotton-desk) !important;
-  border-bottom-color: rgba(0, 0, 0, 0.08);
+/* Inset via workspace padding so the studio can fill remaining height cleanly */
+.kin-desk[data-structure="folio"] .kin-desk__workspace {
+  gap: 0;
+  padding: 10px 10px 10px 0;
+  box-sizing: border-box;
 }
-.kin-desk[data-structure="folio"] .kin-editor-main {
-  padding-left: 12px;
-  padding-right: 8px;
-  padding-top: 12px;
+@media (max-width: 1279px) {
+  .kin-desk[data-structure="folio"] .kin-desk__workspace {
+    padding: 10px;
+  }
 }
-.kin-desk[data-structure="folio"] .kin-editor-card > .panel {
+/* Left Details rail sits on the beige shell — frame border defines the boundary */
+.kin-desk[data-structure="folio"] .kin-rail {
+  width: 204px;
+  min-width: 200px;
+  max-width: 210px;
+  background: transparent;
+  border-right: 0 !important;
+  padding-top: 48px; /* aligns with studio top bar after workspace inset */
+  margin: -10px 0; /* stretch full shell height; cancel vertical workspace padding */
+  padding-bottom: 34px;
+  height: auto;
+  align-self: stretch;
+}
+/* ONE unified studio frame: top bar + writing + Kin companion */
+.kin-desk[data-structure="folio"] .kin-desk__studio {
+  margin: 0;
   background: var(--kin-panel);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: var(--kin-radius-outer);
-  box-shadow: var(--kin-elev-card);
-}
-.kin-desk[data-structure="folio"] .kin-aside {
-  background: var(--kin-panel);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-left: 1px solid rgba(0, 0, 0, 0.08);
-  margin: 12px 14px 12px 6px;
   border-radius: var(--kin-radius-outer);
   box-shadow: var(--kin-elev-card);
   overflow: hidden;
+  height: 100%;
+  min-height: 0;
 }
-.kin-desk[data-structure="folio"] .kin-rail {
+.kin-desk[data-structure="folio"] .kin-editor-head {
+  background: var(--kin-panel) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+.kin-desk[data-structure="folio"] .kin-editor-main {
+  padding-left: 20px;
+  padding-right: 12px;
+  padding-top: 10px;
+}
+/* Writing surface is open inside the frame — not a second floating card */
+.kin-desk[data-structure="folio"] .kin-editor-card > .panel {
   background: transparent;
-  border-right-color: rgba(0, 0, 0, 0.08);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* Kin companion: pane inside the frame, one full-height hairline only */
+.kin-desk[data-structure="folio"] .kin-aside {
+  background: var(--kin-companion-tint);
+  border: 0;
+  border-left: 1px solid rgba(0, 0, 0, 0.08);
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
 }
 .kin-desk[data-structure="folio"] .kin-ellis .ui-ct__card {
   background: transparent;
@@ -3765,6 +3838,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="folio"] .kin-ellis .ui-ct__send {
   background: #171715 !important;
   color: var(--cta-ink) !important;
+  border-radius: var(--kin-radius-control);
 }
 .kin-desk[data-structure="folio"] .kin-materials__list {
   border-top: 0;
@@ -3810,9 +3884,6 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   background: rgba(0, 0, 0, 0.04);
 }
 .kin-desk[data-structure="folio"] .kin-ellis__close {
-  border-radius: var(--kin-radius-control);
-}
-.kin-desk[data-structure="folio"] .kin-ellis .ui-ct__send {
   border-radius: var(--kin-radius-control);
 }
 .kin-desk[data-structure="folio"] .kin-seg,
@@ -3864,6 +3935,17 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="atelier"] {
   background: var(--kin-cotton) !important;
 }
+.kin-desk[data-structure="atelier"] .kin-desk__studio {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: visible;
+}
+.kin-desk[data-structure="atelier"] .kin-editor-head {
+  background: var(--kin-cotton) !important;
+}
 .kin-desk[data-structure="atelier"] .kin-rail[data-collapsible] {
   width: 176px;
   min-width: 164px;
@@ -3880,7 +3962,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   box-shadow: none;
 }
 .kin-desk[data-structure="atelier"] .kin-aside {
-  margin: 18px 18px 18px 10px;
+  margin: 12px 14px 12px 8px;
   border-radius: var(--kin-radius-outer);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-left: 1px solid rgba(0, 0, 0, 0.08);

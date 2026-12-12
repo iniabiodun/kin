@@ -16,12 +16,12 @@ export const STRUCTURE_VARIANT_META: Record<
   editorial: {
     id: 'editorial',
     name: 'Open Paper',
-    tagline: 'Borderless continuous cotton-paper desk',
+    tagline: 'Full-bleed paper desk · hairline dividers only',
   },
   folio: {
     id: 'folio',
     name: 'Recessed Folio',
-    tagline: 'Elevated sheet + warm recessed companion',
+    tagline: 'One framed studio on warm recessed shell',
   },
   atelier: {
     id: 'atelier',

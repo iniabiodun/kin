@@ -47,9 +47,9 @@ const STATUS_OPTIONS = [
 ];
 
 const SIDEBAR_MIN_WIDTH = 320;
-const SIDEBAR_MAX_WIDTH = 600;
-const SIDEBAR_DEFAULT_LG = 400;
-const SIDEBAR_DEFAULT_XL = 440;
+const SIDEBAR_MAX_WIDTH = 520;
+const SIDEBAR_DEFAULT_LG = 352;
+const SIDEBAR_DEFAULT_XL = 360;
 const SIDEBAR_STORAGE_KEY = 'ellis-sidebar-width';
 const RUBBER_BAND_RESISTANCE = 0.3;
 
@@ -462,12 +462,11 @@ export function EditorView({ article }: EditorViewProps) {
 
   return (
     <div
-      className="kin-desk kin-desk--editor flex flex-col lg:flex-row"
+      className="kin-desk kin-desk--editor"
       data-structure={structure}
-      style={{ background: 'var(--kin-cotton)' }}
     >
       <div className="kin-desk__workspace">
-        {/* Left margin rail — full original Details, book-margin quiet */}
+        {/* Left Details rail — sits on the outer shell (Folio) or quiet open rail (Open Paper) */}
         <aside className="kin-rail hidden xl:flex" aria-label="Details" data-collapsible={structure === 'atelier' || undefined}>
           <div className="kin-rail__inner">
             <p className="kin-rail__kicker">Details</p>
@@ -519,7 +518,8 @@ export function EditorView({ article }: EditorViewProps) {
           </div>
         </aside>
 
-        <div className="kin-desk__stage">
+        {/* Studio: Folio = one framed box; Open Paper = full-bleed open canvas */}
+        <div className="kin-desk__studio">
           <header className="kin-editor-head z-30 px-4">
             <div className="flex items-center justify-between gap-2 w-full">
               <div className="flex items-center gap-2 text-sm min-w-0" style={{ fontFamily: 'var(--font-sans)' }}>
@@ -548,27 +548,69 @@ export function EditorView({ article }: EditorViewProps) {
             </div>
           </header>
 
-          <div className="kin-editor-main flex-1 px-4 pb-24 lg:pb-8">
-            <div className="kin-editor-card">
-              <div className="panel p-6 sm:p-8">
-                <textarea
-                  rows={1}
-                  value={title}
-                  onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
-                  placeholder="Title"
-                  aria-label="Title"
-                  className="kin-title w-full border-none bg-transparent mb-6"
-                />
+          <div className="kin-desk__body">
+            <div className="kin-editor-main flex-1 px-4 pb-24 lg:pb-8">
+              <div className="kin-editor-card">
+                <div className="panel p-6 sm:p-8">
+                  <textarea
+                    rows={1}
+                    value={title}
+                    onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                    placeholder="Title"
+                    aria-label="Title"
+                    className="kin-title w-full border-none bg-transparent mb-6"
+                  />
 
-                <Editor
-                  content={content}
-                  onChange={handleContentChange}
-                  onSelectionChange={handleSelectionChange}
-                  pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
-                />
+                  <Editor
+                    content={content}
+                    onChange={handleContentChange}
+                    onSelectionChange={handleSelectionChange}
+                    pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
+                  />
+                </div>
               </div>
             </div>
+
+            <motion.aside
+              className="kin-aside hidden lg:flex flex-col relative"
+              style={{
+                width: springWidth,
+                flexShrink: 0,
+              }}
+            >
+              <div
+                className="absolute left-0 top-0 bottom-0 w-4 cursor-col-resize z-20 flex items-center justify-start touch-none"
+                onPointerDown={handleResizePointerDown}
+                onMouseEnter={() => setIsHoveringHandle(true)}
+                onMouseLeave={() => !isResizing && setIsHoveringHandle(false)}
+                onDoubleClick={handleDoubleClick}
+                aria-label="Resize sidebar"
+                role="separator"
+                aria-orientation="vertical"
+              >
+                <motion.div
+                  className="rounded-full"
+                  style={{
+                    width: 2,
+                    height: handleHeight,
+                    backgroundColor: isResizing ? 'var(--cta)' : 'var(--border-subtle)',
+                    opacity: isResizing ? 1 : isHoveringHandle ? 0.7 : 0,
+                    scale: handleScale,
+                    marginLeft: -1,
+                  }}
+                  initial={{ opacity: 0 }}
+                  animate={{
+                    opacity: isResizing ? 1 : isHoveringHandle ? 0.7 : 0,
+                  }}
+                  transition={{ duration: 0.15 }}
+                />
+              </div>
+
+              <div className="kin-aside__body flex-1 min-h-0">
+                <EllisSidebar {...sidebarProps} />
+              </div>
+            </motion.aside>
           </div>
         </div>
       </div>
@@ -581,46 +623,6 @@ export function EditorView({ article }: EditorViewProps) {
         onAsk={handleAskFromSelection}
         onReferenceInSidebar={handleReferenceInSidebar}
       />
-
-      <motion.aside 
-        className="kin-aside hidden lg:flex flex-col relative"
-        style={{ 
-          width: springWidth,
-          flexShrink: 0,
-        }}
-      >
-        <div
-          className="absolute left-0 top-0 bottom-0 w-4 cursor-col-resize z-20 flex items-center justify-start touch-none"
-          onPointerDown={handleResizePointerDown}
-          onMouseEnter={() => setIsHoveringHandle(true)}
-          onMouseLeave={() => !isResizing && setIsHoveringHandle(false)}
-          onDoubleClick={handleDoubleClick}
-          aria-label="Resize sidebar"
-          role="separator"
-          aria-orientation="vertical"
-        >
-          <motion.div 
-            className="rounded-full"
-            style={{
-              width: 2,
-              height: handleHeight,
-              backgroundColor: isResizing ? 'var(--cta)' : 'var(--border-subtle)',
-              opacity: isResizing ? 1 : isHoveringHandle ? 0.7 : 0,
-              scale: handleScale,
-              marginLeft: -1,
-            }}
-            initial={{ opacity: 0 }}
-            animate={{ 
-              opacity: isResizing ? 1 : isHoveringHandle ? 0.7 : 0,
-            }}
-            transition={{ duration: 0.15 }}
-          />
-        </div>
-
-        <div className="kin-aside__body flex-1 min-h-0">
-          <EllisSidebar {...sidebarProps} />
-        </div>
-      </motion.aside>
 
       <div
         className={`kin-dock lg:hidden t-toast${showMobilePanel ? '' : ' is-open'}`}
