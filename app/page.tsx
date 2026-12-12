@@ -13,7 +13,7 @@ export default function Page() {
   useEffect(() => {
     const config = getConfig();
     if (!config) {
-      router.replace('/login');
+      router.replace('/login/');
       return;
     }
 

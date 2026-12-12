@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { EditorView } from '@/components/editor/EditorView';
 import { 
@@ -13,80 +13,98 @@ import {
   type Material,
 } from '@/lib/github-store';
 
+type LoadingState = 'initializing' | 'loading' | 'loaded' | 'not-found' | 'no-id';
+
+function LoadingScreen({ message = 'Loading...' }: { message?: string }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-canvas)' }}>
+      <div className="text-center">
+        <div 
+          className="inline-flex items-center justify-center w-14 h-14 mb-4"
+          style={{ background: 'var(--taste-ink)', borderRadius: 'var(--taste-radius)' }}
+        >
+          <span 
+            className="text-2xl"
+            style={{ color: 'var(--taste-ground)', letterSpacing: '-0.02em' }}
+          >
+            K
+          </span>
+        </div>
+        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+          {message}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function EditorContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
   
+  const [loadingState, setLoadingState] = useState<LoadingState>('initializing');
   const [article, setArticle] = useState<(Draft & {
     brainstormMessages: BrainstormMessage[];
     suggestions: Suggestion[];
     materials: Material[];
   }) | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
+
+  const loadArticle = useCallback(async (draftId: string) => {
+    const config = getConfig();
+    if (!config) {
+      router.replace('/login/');
+      return;
+    }
+
+    setLoadingState('loading');
+
+    const draft = await getDraft(config, draftId);
+    if (!draft) {
+      setLoadingState('not-found');
+      return;
+    }
+
+    const ellisData = await getEllisData(config, draftId);
+    
+    setArticle({
+      ...draft,
+      brainstormMessages: ellisData.messages,
+      suggestions: ellisData.suggestions,
+      materials: ellisData.materials,
+    });
+    setLoadingState('loaded');
+  }, [router]);
 
   useEffect(() => {
     const config = getConfig();
     if (!config) {
-      router.replace('/login');
+      router.replace('/login/');
       return;
     }
 
     if (!id) {
-      router.replace('/');
+      setLoadingState('no-id');
       return;
     }
 
-    async function loadArticle() {
-      const config = getConfig();
-      if (!config || !id) return;
+    loadArticle(id);
+  }, [id, router, loadArticle]);
 
-      const draft = await getDraft(config, id);
-      if (!draft) {
-        setNotFound(true);
-        setLoading(false);
-        return;
-      }
-
-      const ellisData = await getEllisData(config, id);
-      
-      setArticle({
-        ...draft,
-        brainstormMessages: ellisData.messages,
-        suggestions: ellisData.suggestions,
-        materials: ellisData.materials,
-      });
-      setLoading(false);
-    }
-
-    loadArticle();
-  }, [id, router]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-canvas)' }}>
-        <div className="text-center">
-          <div 
-            className="inline-flex items-center justify-center w-14 h-14 mb-4"
-            style={{ background: 'var(--taste-ink)', borderRadius: 'var(--taste-radius)' }}
-          >
-            <span 
-              className="text-2xl"
-              style={{ color: 'var(--taste-ground)', letterSpacing: '-0.02em' }}
-            >
-              K
-            </span>
-          </div>
-          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Loading draft...
-          </p>
-        </div>
-      </div>
-    );
+  if (loadingState === 'initializing') {
+    return <LoadingScreen message="Loading..." />;
   }
 
-  if (notFound || !article) {
+  if (loadingState === 'loading') {
+    return <LoadingScreen message="Loading draft..." />;
+  }
+
+  if (loadingState === 'no-id') {
+    router.replace('/');
+    return <LoadingScreen message="Redirecting..." />;
+  }
+
+  if (loadingState === 'not-found' || !article) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-canvas)' }}>
         <div className="text-center">
@@ -107,26 +125,7 @@ function EditorContent() {
 
 export default function EditorPage() {
   return (
-    <Suspense fallback={
-      <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-canvas)' }}>
-        <div className="text-center">
-          <div 
-            className="inline-flex items-center justify-center w-14 h-14 mb-4"
-            style={{ background: 'var(--taste-ink)', borderRadius: 'var(--taste-radius)' }}
-          >
-            <span 
-              className="text-2xl"
-              style={{ color: 'var(--taste-ground)', letterSpacing: '-0.02em' }}
-            >
-              K
-            </span>
-          </div>
-          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Loading...
-          </p>
-        </div>
-      </div>
-    }>
+    <Suspense fallback={<LoadingScreen />}>
       <EditorContent />
     </Suspense>
   );

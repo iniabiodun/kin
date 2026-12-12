@@ -35,6 +35,7 @@ export function HomePage({ articles: initialArticles }: HomePageProps) {
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const [showKeyHint, setShowKeyHint] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const lastSelectedIndex = useRef<number>(-1);
 
@@ -44,7 +45,7 @@ export function HomePage({ articles: initialArticles }: HomePageProps) {
 
   const handleLogout = () => {
     clearConfig();
-    router.push('/login');
+    router.push('/login/');
   };
 
   const handleRowClick = useCallback((index: number, e: React.MouseEvent) => {
@@ -71,7 +72,7 @@ export function HomePage({ articles: initialArticles }: HomePageProps) {
       if (selectedIds.size > 0) {
         setSelectedIds(new Set());
       } else {
-        void slideNavigate(router, `/editor?id=${article.id}`, pathname);
+        void slideNavigate(router, `/editor/?id=${article.id}`, pathname);
       }
     }
     setFocusedIndex(index);
@@ -89,7 +90,7 @@ export function HomePage({ articles: initialArticles }: HomePageProps) {
     if (e.key === 'Enter' && focusedIndex >= 0 && selectedIds.size === 0) {
       const article = filtered[focusedIndex];
       if (article) {
-        void slideNavigate(router, `/editor?id=${article.id}`, pathname);
+        void slideNavigate(router, `/editor/?id=${article.id}`, pathname);
       }
       return;
     }
@@ -144,18 +145,23 @@ export function HomePage({ articles: initialArticles }: HomePageProps) {
     if (!config || isCreating) return;
 
     setIsCreating(true);
+    setCreateError(null);
+    
     try {
-      const draft = await createDraft(config, {
+      const result = await createDraft(config, {
         title: 'Untitled',
         content: '',
         status: 'idea',
       });
       
-      if (draft) {
-        void slideNavigate(router, `/editor?id=${draft.id}`, pathname);
+      if (result.draft) {
+        void slideNavigate(router, `/editor/?id=${result.draft.id}`, pathname);
+      } else if (result.error) {
+        setCreateError(result.error);
       }
     } catch (error) {
       console.error('Failed to create draft:', error);
+      setCreateError('Something went wrong. Please try again.');
     } finally {
       setIsCreating(false);
     }
@@ -172,7 +178,7 @@ export function HomePage({ articles: initialArticles }: HomePageProps) {
           </div>
           
           <div className="flex items-center gap-2">
-            <Link href="/settings">
+            <Link href="/settings/">
               <button className="p-2 rounded-lg hover:bg-black/5 transition-colors">
                 <Settings className="w-4 h-4" style={{ color: 'var(--text-secondary)' }} />
               </button>
@@ -202,6 +208,25 @@ export function HomePage({ articles: initialArticles }: HomePageProps) {
             {isCreating ? 'Creating...' : 'New draft'}
           </button>
         </div>
+
+        {createError && (
+          <div 
+            className="mb-4 p-3 rounded text-sm"
+            style={{ 
+              background: 'rgba(179, 56, 10, 0.08)',
+              border: '1px solid rgba(179, 56, 10, 0.2)',
+              color: 'var(--kin-danger)',
+            }}
+          >
+            {createError}
+            <button 
+              onClick={() => setCreateError(null)}
+              className="ml-2 underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {filtered.length === 0 ? (
           <EmptyState onCreateNew={handleNewDraft} isCreating={isCreating} hasSearch={!!search} />

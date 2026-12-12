@@ -4,10 +4,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { usePathname, useRouter } from 'next/navigation';
 
 /*
- * Page side-by-side (transitions.dev 08) between Drafts (/) and the editor (/editor?id=...).
+ * Page side-by-side (transitions.dev 08) between Drafts (/) and the editor (/editor/?id=...).
  * Drafts is page 1 and leaves to the left; the editor is page 2 and leaves to the right.
  * The outgoing page slides and blurs away before the route changes, then the incoming page
  * slides in from its own side. Other routes, and the first load, don't animate.
+ * 
+ * With trailingSlash: true, paths are / and /editor/ (query params after the slash).
  */
 
 type Dir = 'forward' | 'back';
@@ -16,15 +18,15 @@ const EXIT_MS = 250;
 const ENTER_MS = 250;
 
 function pageOf(path: string): '1' | '2' | null {
-  if (path === '/' || path === '') return '1';
-  if (path === '/editor' || path === '/editor/' || path.startsWith('/editor?')) return '2';
+  const pathOnly = path.split('?')[0];
+  if (pathOnly === '/' || pathOnly === '') return '1';
+  if (pathOnly === '/editor' || pathOnly === '/editor/') return '2';
   return null;
 }
 
 function dirFor(from: string, to: string): Dir | null {
   const a = pageOf(from);
-  const toPath = to.split('?')[0];
-  const b = pageOf(toPath);
+  const b = pageOf(to);
   if (!a || !b || a === b) return null;
   return a === '1' ? 'forward' : 'back';
 }
