@@ -185,13 +185,31 @@ function parseRepo(repo: string): { owner: string; repo: string } {
   return { owner: parts[0], repo: parts[1] };
 }
 
+/**
+ * Decode base64 content from GitHub API to UTF-8 string.
+ * Uses TextDecoder to properly handle Unicode characters like curly quotes,
+ * em-dashes, and accented characters (e.g., "ÌníOlúwa").
+ * Plain atob() mangles non-ASCII characters.
+ */
+function decodeBase64Content(base64: string): string {
+  const binaryString = atob(base64.replace(/\n/g, ''));
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
 async function githubFetch(
   config: KinConfig,
   path: string,
   options: RequestInit = {}
 ): Promise<Response> {
   const { owner, repo } = parseRepo(config.githubRepo);
-  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+  // Add timestamp to bust caches for GET requests without using CORS-disallowed headers
+  const isGet = !options.method || options.method === 'GET';
+  const cacheBuster = isGet ? `?t=${Date.now()}` : '';
+  const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}${cacheBuster}`;
   
   return fetch(url, {
     ...options,
@@ -200,7 +218,8 @@ async function githubFetch(
       'Authorization': `Bearer ${config.githubToken}`,
       'Accept': 'application/vnd.github.v3+json',
       'X-GitHub-Api-Version': '2022-11-28',
-      'Cache-Control': 'no-cache',
+      // Note: Do NOT send 'Cache-Control' header — GitHub API doesn't allow it
+      // in CORS preflight Access-Control-Allow-Headers, causing browser fetch to fail
       ...options.headers,
     },
   });
@@ -209,12 +228,13 @@ async function githubFetch(
 export async function verifyGitHubAccess(config: KinConfig): Promise<boolean> {
   try {
     const { owner, repo } = parseRepo(config.githubRepo);
-    const response = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
+    // Add timestamp to bust caches without using CORS-disallowed headers
+    const response = await fetch(`https://api.github.com/repos/${owner}/${repo}?t=${Date.now()}`, {
       cache: 'no-store',
       headers: {
         'Authorization': `Bearer ${config.githubToken}`,
         'Accept': 'application/vnd.github.v3+json',
-        'Cache-Control': 'no-cache',
+        // Note: Do NOT send 'Cache-Control' header — not allowed by GitHub CORS
       },
     });
     return response.ok;
@@ -314,7 +334,7 @@ export async function listDrafts(config: KinConfig): Promise<Draft[]> {
         if (fileResponse.ok) {
           const fileData = await fileResponse.json();
           updateSha(file.path, fileData.sha);
-          const content = atob(fileData.content.replace(/\n/g, ''));
+          const content = decodeBase64Content(fileData.content);
           const draft = markdownToDraft(content, file.name);
           if (draft) {
             drafts.push(draft);
@@ -373,7 +393,7 @@ export async function getDraft(config: KinConfig, id: string): Promise<Draft | n
       
       const fileData = await fileResponse.json();
       updateSha(file.path, fileData.sha);
-      const content = atob(fileData.content.replace(/\n/g, ''));
+      const content = decodeBase64Content(fileData.content);
       const draft = markdownToDraft(content, file.name);
       
       if (draft) {
@@ -486,7 +506,7 @@ export async function updateDraft(
     if (!fileResponse.ok) return null;
     
     const fileData = await fileResponse.json();
-    const existingContent = atob(fileData.content.replace(/\n/g, ''));
+    const existingContent = decodeBase64Content(fileData.content);
     const existingDraft = markdownToDraft(existingContent, file.name);
     if (!existingDraft) return null;
     
@@ -597,7 +617,7 @@ export async function getEllisData(config: KinConfig, draftId: string): Promise<
     
     const fileData = await response.json();
     updateSha(path, fileData.sha);
-    const content = atob(fileData.content.replace(/\n/g, ''));
+    const content = decodeBase64Content(fileData.content);
     const data = JSON.parse(content);
     
     return {
