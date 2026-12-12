@@ -40,7 +40,12 @@
   --kin-folio-sheet-shadow: var(--kin-elev-card);
   --kin-red-pencil: #E24A1D;    /* Red-pencil accent — disciplined spark only */
   --kin-red-pencil-alt: #F54E00;
-  --kin-radius: 12px;
+  /* Concentric radius scale — crisp & architectural, never bubbly */
+  --kin-radius-outer: 12px;     /* sheet, companion, modal */
+  --kin-radius-inner: 8px;      /* composer, cards, quote, inputs */
+  --kin-radius-control: 6px;    /* Read / Close / filter chips */
+  --kin-radius-badge: 5px;      /* tiny Source/Note/Style badges */
+  --kin-radius: var(--kin-radius-outer);
 
   /* Legacy mappings for compatibility */
   --taste-ground: var(--kin-cotton);
@@ -501,10 +506,8 @@ h1, h2, h3,
   --kin-s2: 12px;
   --kin-s3: 20px;
   --kin-s4: 24px;
-  --kin-radius: var(--taste-radius);
-  /* Where text starts inside a surface: body inset + card padding (12 + 18) */
+  /* Preserve concentric radius tokens from the primary :root block */
   --kin-inset: calc(var(--kin-s2) + var(--kin-s3));
-  --kin-radius-inner: var(--taste-radius);
   --kin-soft: var(--taste-ground);
   --kin-ease: var(--taste-ease);
 }
@@ -573,7 +576,7 @@ h1, h2, h3,
   gap: 4px;
   min-width: 0;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--kin-radius-control);
   transition: background-color 140ms var(--kin-ease);
 }
 .kin-rail__block:hover {
@@ -616,7 +619,7 @@ h1, h2, h3,
   margin-top: 10px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--kin-radius-control);
   background: transparent;
   font: 500 12.5px/1 var(--font-sans);
   color: var(--kin-ink-soft);
@@ -660,7 +663,7 @@ h1, h2, h3,
   width: 32px;
   height: 32px;
   margin: 0 calc(var(--kin-s1) * -1) 0 auto;
-  border-radius: 999px;
+  border-radius: var(--kin-radius-control);
   color: var(--text-secondary);
   transition: background-color 160ms var(--kin-ease);
 }
@@ -672,13 +675,13 @@ h1, h2, h3,
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: var(--kin-radius-control);
   background: var(--kin-soft);
 }
 .kin-seg__item {
   height: 28px;
   padding: 0 var(--kin-s2);
-  border-radius: 999px;
+  border-radius: calc(var(--kin-radius-control) - 1px);
   font-size: 13px;
   font-weight: 500;
   color: var(--text-secondary);
@@ -856,7 +859,7 @@ h1, h2, h3,
   margin: 8px 14px 16px;
   padding: 10px 10px 10px 14px;
   border: 1px solid rgba(0, 0, 0, 0.09);
-  border-radius: 16px;
+  border-radius: var(--kin-radius-inner);
   background-color: var(--kin-panel);
   background-image: none;
   box-shadow: var(--kin-elev-float);
@@ -917,7 +920,7 @@ h1, h2, h3,
   height: 30px;
   padding: 0 var(--kin-s2);
   border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  border-radius: var(--kin-radius-control);
   background: var(--bg-panel);
   font-size: 13px;
   color: var(--text-primary);
@@ -1244,6 +1247,7 @@ h1, h2, h3,
 .kin-materials__reader { min-width: 0; }
 /* Materials reader — bright frosted blur + crisp white elevated modal */
 .kin-materials__dialog.ui-dlgc {
+  --aui-radius-lg: var(--kin-radius-inner); /* panel calc(+4) lands at outer 12px */
   --ui-dlgc-scrim: transparent;
   --ui-dlgc-surface: var(--kin-panel);
   --ui-dlgc-strong: #171715;
@@ -1267,7 +1271,7 @@ h1, h2, h3,
   background: transparent;
 }
 .kin-materials__dialog .ui-dlgc__panel {
-  border-radius: 18px;
+  border-radius: var(--kin-radius-outer);
   background: var(--kin-panel);
   border: 1px solid rgba(0, 0, 0, 0.08);
   box-shadow: var(--kin-elev-modal);
@@ -1281,7 +1285,7 @@ h1, h2, h3,
 .kin-btn-primary {
   height: 30px;
   padding: 0 var(--kin-s2);
-  border-radius: 999px;
+  border-radius: var(--kin-radius-control);
   background: var(--accent-green);
   font-size: 13px;
   font-weight: 500;
@@ -1580,7 +1584,7 @@ h1, h2, h3,
   height: 28px;
   width: 0;
   background: var(--bg-panel);
-  border-radius: 999px;
+  border-radius: calc(var(--kin-radius-control) - 1px);
   box-shadow: 0 0 0 1px var(--taste-line), 0 1px 2px var(--taste-line);
   transform: translateX(0);
   transition:
@@ -1819,7 +1823,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 .panel, .panel-group, .kin-surface {
   background: var(--kin-panel);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
+  border-radius: var(--kin-radius-outer);
   box-shadow: none;
 }
 
@@ -1832,7 +1836,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
   height: auto;
   padding: 9px 16px;
   border: 1px solid var(--taste-line);
-  border-radius: 200px;
+  border-radius: var(--kin-radius-control);
   background: var(--taste-ink);
   color: var(--taste-ground);
   font: 400 14px/1.4 var(--taste-sans);
@@ -1854,7 +1858,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
   height: auto;
   padding: 7px 14px;
   border: 1px solid var(--taste-line);
-  border-radius: 200px;
+  border-radius: var(--kin-radius-control);
   font: 400 13px/1.4 var(--taste-sans);
   letter-spacing: 0;
   transition: background-color var(--kin-hover);
@@ -1945,7 +1949,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 
 .kin-ellis .ui-ct__composer {
   border: 1px solid rgba(0, 0, 0, 0.09);
-  border-radius: 16px;
+  border-radius: var(--kin-radius-inner);
   background-color: var(--kin-panel);
   background-image: none;
   box-shadow: var(--kin-elev-float);
@@ -1966,7 +1970,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 .kin-ellis .ui-ct__send {
   background: #171715;
   color: var(--cta-ink) !important;
-  border-radius: 999px;
+  border-radius: var(--kin-radius-control);
   transition: background-color 160ms var(--kin-ease), opacity 160ms var(--kin-ease);
 }
 .kin-ellis .ui-ct__send:not(:disabled):hover { background: #2a2a2a; }
@@ -2005,11 +2009,11 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 /* Starter prompts and quiet controls */
 .kin-ellis__empty-title, .kin-materials__empty-title { font-family: var(--font-sans); font-size: 20px; line-height: 24px; font-weight: 400; letter-spacing: -0.01em; }
 .kin-ellis__empty-text, .kin-materials__empty-text { font-size: 14px; line-height: 21px; letter-spacing: 0.01em; }
-.kin-ellis__close { border-radius: 200px; transition: background-color var(--kin-hover); }
+.kin-ellis__close { border-radius: var(--kin-radius-control); transition: background-color var(--kin-hover); }
 .kin-ellis__close:hover { background: var(--taste-ground); }
 
 /* Segmented control and its sliding pill */
-.kin-seg { background: var(--taste-ground); border: 1px solid var(--taste-line); border-radius: 200px; }
+.kin-seg { background: var(--taste-ground); border: 1px solid var(--taste-line); border-radius: var(--kin-radius-control); }
 .kin-seg__item { font: 400 13px/20.15px var(--taste-sans); letter-spacing: 0; color: var(--taste-ink-text); transition: color var(--kin-hover); }
 .kin-seg__item:hover { color: var(--taste-ink); }
 .kin-seg .kin-seg__item[aria-selected="true"] { color: var(--taste-ink); font-weight: 500; }
@@ -2036,7 +2040,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 .kin-materials__form .kin-label { margin-top: 0; }
 .kin-materials .ui-buttonc {
   --aui-font: var(--taste-sans);
-  --aui-radius-full: 200px;
+  --aui-radius-full: var(--kin-radius-control);
 }
 .kin-materials .ui-bdgc {
   --aui-font: var(--taste-sans);
@@ -2047,7 +2051,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
   height: auto;
   padding: 9px 16px;
   border: 1px solid var(--taste-line);
-  border-radius: 200px;
+  border-radius: var(--kin-radius-control);
   box-shadow: none;
   font: 400 14px/1.4 var(--taste-sans);
   letter-spacing: 0;
@@ -2125,7 +2129,7 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
   width: min(100%, 420px);
   padding: 28px;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 18px;
+  border-radius: var(--kin-radius-outer);
   background: var(--kin-panel);
   box-shadow: var(--kin-elev-modal);
 }
@@ -2226,7 +2230,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   gap: 6px;
   height: 32px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--kin-radius-control);
   border: 1px solid rgba(0, 0, 0, 0.08);
   background: var(--kin-panel);
   color: #71717A;
@@ -3233,8 +3237,8 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 
 .kin-ask-float__ask-btn.ui-buttonc {
   --ui-buttonc-font: var(--font-sans);
-  border-radius: 8px;
-  background: var(--kin-cotton);
+  border-radius: var(--kin-radius-control);
+  background: var(--kin-panel);
   color: var(--kin-ink);
   box-shadow: inset 0 0 0 1px var(--kin-line), 0 1px 2px rgba(38, 37, 30, 0.04);
 }
@@ -3261,15 +3265,15 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 
 /* affectUI Card themed into Kin cotton paper */
 .kin-ask-card.ui-crdc {
-  --ui-crdc-surface: var(--kin-cotton);
+  --ui-crdc-surface: var(--kin-panel);
   --ui-crdc-strong: var(--kin-ink);
   --ui-crdc-ink: var(--kin-ink);
   --ui-crdc-muted: var(--kin-ink-soft);
-  --ui-crdc-shadow: 0 0 0 1px var(--kin-line), 0 18px 40px rgba(38, 37, 30, 0.1);
-  --aui-radius-lg: 10px;
+  --ui-crdc-shadow: var(--kin-elev-float);
+  --aui-radius-lg: var(--kin-radius-outer);
   --aui-font: var(--font-sans);
   width: 100%;
-  border-radius: 12px;
+  border-radius: var(--kin-radius-outer);
   overflow: hidden;
 }
 
@@ -3436,7 +3440,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   gap: 8px;
   padding: 4px 4px 4px 12px;
   border: 1px solid var(--kin-line);
-  border-radius: 8px;
+  border-radius: var(--kin-radius-inner);
   background: var(--kin-panel);
   margin-bottom: 10px;
 }
@@ -3467,9 +3471,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   width: 30px;
   height: 30px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--kin-radius-control);
   background: var(--kin-ink);
-  color: var(--kin-cotton);
+  color: var(--cta-ink);
   cursor: pointer;
   transition: opacity 160ms var(--kin-ease), background-color 160ms var(--kin-ease);
 }
@@ -3539,7 +3543,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .vs-switcher__panel {
   margin-top: 8px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--kin-radius-outer);
   background: #18181b;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
 }
@@ -3565,7 +3569,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   margin: 0;
   padding: 10px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--kin-radius-inner);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -3724,7 +3728,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="folio"] .kin-editor-card > .panel {
   background: var(--kin-panel);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 18px;
+  border-radius: var(--kin-radius-outer);
   box-shadow: var(--kin-elev-card);
 }
 .kin-desk[data-structure="folio"] .kin-aside {
@@ -3732,7 +3736,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-left: 1px solid rgba(0, 0, 0, 0.08);
   margin: 12px 14px 12px 6px;
-  border-radius: 18px;
+  border-radius: var(--kin-radius-outer);
   box-shadow: var(--kin-elev-card);
   overflow: hidden;
 }
@@ -3749,7 +3753,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   background-color: var(--kin-panel);
   background-image: none;
   border: 1px solid rgba(0, 0, 0, 0.09);
-  border-radius: 16px;
+  border-radius: var(--kin-radius-inner);
   box-shadow: var(--kin-elev-float);
   margin: 8px 14px 16px;
 }
@@ -3769,7 +3773,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 }
 .kin-desk[data-structure="folio"] .kin-materials__li {
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
+  border-radius: var(--kin-radius-inner);
   background: var(--kin-panel);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   overflow: hidden;
@@ -3786,25 +3790,45 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   width: 100%;
   margin: 0;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--kin-radius-inner);
 }
 .kin-desk[data-structure="folio"] .kin-materials__row:hover {
   background: rgba(0, 0, 0, 0.03);
 }
 .kin-desk[data-structure="folio"] .kin-materials__chip {
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 8px;
+  border-radius: var(--kin-radius-control);
   background: var(--kin-panel);
+  padding: 5px 10px;
+  height: auto;
+}
+.kin-desk[data-structure="folio"] .kin-materials__chip[aria-pressed="true"]::after {
+  display: none;
 }
 .kin-desk[data-structure="folio"] .kin-materials__chip[aria-pressed="true"],
 .kin-desk[data-structure="folio"] .kin-materials__chip:hover {
   background: rgba(0, 0, 0, 0.04);
 }
+.kin-desk[data-structure="folio"] .kin-ellis__close {
+  border-radius: var(--kin-radius-control);
+}
+.kin-desk[data-structure="folio"] .kin-ellis .ui-ct__send {
+  border-radius: var(--kin-radius-control);
+}
+.kin-desk[data-structure="folio"] .kin-seg,
+.kin-desk[data-structure="folio"] .kin-seg .t-tabs-pill,
+.kin-desk[data-structure="folio"] .kin-seg__item {
+  border-radius: var(--kin-radius-control);
+}
+.kin-desk[data-structure="folio"] .kin-materials__type.ui-badgec,
+.kin-desk[data-structure="folio"] .kin-materials__type {
+  border-radius: var(--kin-radius-badge) !important;
+}
 .kin-desk[data-structure="folio"] .kin-note {
   margin-inline: 0;
   padding: 12px 14px;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
+  border-radius: var(--kin-radius-inner);
   background: var(--kin-panel);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
@@ -3822,13 +3846,13 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="folio"] .kin-passage {
   background: var(--kin-cotton-desk);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 10px;
+  border-radius: var(--kin-radius-inner);
   box-shadow: none;
 }
 .kin-desk[data-structure="folio"] .kin-chip {
   background: var(--kin-panel);
   border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 10px;
+  border-radius: var(--kin-radius-control);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 .kin-desk[data-structure="folio"] .kin-chip:hover {
@@ -3857,7 +3881,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 }
 .kin-desk[data-structure="atelier"] .kin-aside {
   margin: 18px 18px 18px 10px;
-  border-radius: 18px;
+  border-radius: var(--kin-radius-outer);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-left: 1px solid rgba(0, 0, 0, 0.08);
   background: var(--kin-panel);
