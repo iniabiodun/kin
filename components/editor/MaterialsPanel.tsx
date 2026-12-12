@@ -2,7 +2,6 @@
 
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { Upload, Link2, FileText, Plus, BookOpen } from 'lucide-react';
-import { SlidingTabs } from '@/components/ui/SlidingTabs';
 import { SavedRow } from '@/components/ui/SuccessCheck';
 import { Card, CardHeader, CardContent } from '@/components/ui/card-clean';
 import { Button } from '@/components/ui/button-clean';
@@ -98,10 +97,12 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
     [materials, activeTab],
   );
 
-  const tabs: { value: TabType; label: string }[] = [
+  // Distinct from the sidebar UnderlineTabs — quiet filter chips, not a second pill bar.
+  // "Scraps" avoids colliding with the top-level Notes tab (margin notes).
+  const filters: { value: TabType; label: string }[] = [
     { value: 'all', label: 'All' },
     { value: 'sources', label: 'Sources' },
-    { value: 'notes', label: 'Notes' },
+    { value: 'notes', label: 'Scraps' },
   ];
 
   const openReader = (material: Material) => {
@@ -135,8 +136,18 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
 
   return (
     <div className="kin-materials">
-      <div className="kin-materials__bar">
-        <SlidingTabs label="Filter materials" value={activeTab} onChange={setActiveTab} items={tabs} />
+      <div className="kin-materials__bar" role="toolbar" aria-label="Filter materials">
+        {filters.map(f => (
+          <button
+            key={f.value}
+            type="button"
+            className="kin-materials__chip"
+            aria-pressed={activeTab === f.value}
+            onClick={() => setActiveTab(f.value)}
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
 
       {saved && <SavedRow key={saved} title="Note saved" detail={saved} />}
@@ -252,7 +263,9 @@ export function MaterialsPanel({ articleId, materials: initialMaterials, onMater
               );
             })}
             {filteredMaterials.length === 0 && (
-              <li className="kin-materials__none">No {activeTab} yet.</li>
+              <li className="kin-materials__none">
+                No {activeTab === 'notes' ? 'scraps' : activeTab} yet.
+              </li>
             )}
           </ul>
         )}

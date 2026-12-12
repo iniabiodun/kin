@@ -15,12 +15,13 @@ interface PassageQuoteProps {
   onClear?: () => void;
   clearLabel?: string;
   dir?: 'auto' | 'ltr' | 'rtl';
+  /** Quiet eyebrow above the quote — defaults to "From draft" on slips */
+  eyebrow?: string | null;
 }
 
 /**
- * Shared quoted-passage slip for Ask Kin card, sidebar composer chip, and thread messages.
- * Uniform rounded corners + warm recess; red-pencil accent is inset (never a border-l).
- * Built to sit cleanly inside affectUI Card / Comment Thread surfaces.
+ * Shared quoted-passage treatment for Ask Kin card, sidebar composer chip, and thread messages.
+ * Recessed cotton paper + typographic Quote mark — never a vertical side stripe.
  */
 export function PassageQuote({
   children,
@@ -29,7 +30,11 @@ export function PassageQuote({
   onClear,
   clearLabel = 'Remove passage reference',
   dir = 'auto',
+  eyebrow,
 }: PassageQuoteProps) {
+  const showEyebrow = variant === 'slip' && eyebrow !== null;
+  const eyebrowText = eyebrow === undefined ? 'From draft' : eyebrow;
+
   const classes = [
     'kin-passage',
     variant === 'chip' ? 'kin-passage--chip' : 'kin-passage--slip',
@@ -40,16 +45,17 @@ export function PassageQuote({
 
   return (
     <div className={classes} role={variant === 'chip' ? 'note' : undefined}>
-      {variant === 'chip' ? (
-        <span className="kin-passage__mark" aria-hidden="true">
-          <Quote className="kin-passage__icon" strokeWidth={1.75} />
-        </span>
-      ) : (
-        <span className="kin-passage__rule" aria-hidden="true" />
-      )}
-      <blockquote className="kin-passage__text" dir={dir}>
-        {children}
-      </blockquote>
+      <span className="kin-passage__mark" aria-hidden="true">
+        <Quote className="kin-passage__icon" strokeWidth={1.75} />
+      </span>
+      <div className="kin-passage__body">
+        {showEyebrow && eyebrowText ? (
+          <span className="kin-passage__eyebrow">{eyebrowText}</span>
+        ) : null}
+        <blockquote className="kin-passage__text" dir={dir}>
+          {children}
+        </blockquote>
+      </div>
       {onClear && (
         <IconButton
           icon={<X strokeWidth={1.5} />}

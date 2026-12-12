@@ -511,48 +511,6 @@ export function EditorView({ article }: EditorViewProps) {
                 pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
               />
             </div>
-
-            <section className="kin-editor-meta" aria-label="Details">
-              <div className="kin-editor-meta__row">
-                <label className="kin-editor-meta__field">
-                  <span className="kin-editor-meta__label">
-                    <span className="kin-status-dot" data-status={status} aria-hidden="true" />
-                    Status
-                  </span>
-                  <select
-                    value={status}
-                    onChange={(e) => handleStatusChange(e.target.value)}
-                    className="kin-editor-meta__select"
-                  >
-                    {STATUS_OPTIONS.map(opt => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </label>
-                <div className="kin-editor-meta__stat">
-                  <Hash className="w-3.5 h-3.5" aria-hidden />
-                  <SubtleNumber value={wordCount} />
-                  <span className="kin-editor-meta__unit">words</span>
-                </div>
-                <div className="kin-editor-meta__stat">
-                  <Clock className="w-3.5 h-3.5" aria-hidden />
-                  {readTime} min
-                </div>
-                <div className="kin-editor-meta__stat kin-editor-meta__stat--grow">
-                  <Calendar className="w-3.5 h-3.5" aria-hidden />
-                  {formatDate(article.updatedAt)}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(true)}
-                  className="kin-editor-meta__delete"
-                  aria-label="Delete draft"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete</span>
-                </button>
-              </div>
-            </section>
           </div>
         </div>
       </div>
@@ -604,6 +562,46 @@ export function EditorView({ article }: EditorViewProps) {
         <div className="kin-surface flex-1 min-h-0">
           <EllisSidebar {...sidebarProps} />
         </div>
+
+        <section className="kin-surface kin-aside-meta" aria-label="Details">
+          <div className="kin-aside-meta__row">
+            <label className="kin-aside-meta__field">
+              <span className="kin-aside-meta__label">
+                <span className="kin-status-dot" data-status={status} aria-hidden="true" />
+                Status
+              </span>
+              <select
+                value={status}
+                onChange={(e) => handleStatusChange(e.target.value)}
+                className="kin-aside-meta__select"
+              >
+                {STATUS_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </label>
+            <div className="kin-aside-meta__stat">
+              <Hash className="w-3.5 h-3.5" aria-hidden />
+              <SubtleNumber value={wordCount} />
+            </div>
+            <div className="kin-aside-meta__stat">
+              <Clock className="w-3.5 h-3.5" aria-hidden />
+              {readTime}m
+            </div>
+            <div className="kin-aside-meta__stat kin-aside-meta__stat--date">
+              <Calendar className="w-3.5 h-3.5" aria-hidden />
+              {formatDate(article.updatedAt)}
+            </div>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="kin-aside-meta__delete"
+              aria-label="Delete draft"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
       </motion.aside>
 
       <div

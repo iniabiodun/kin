@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CommentThread, type ThreadMessage, type CommentThreadHandle, type ReplyStream } from '@/components/affectui/comment-thread';
 import { EllisOrb, OrbStateProvider, type OrbState } from './EllisOrb';
-import { SlidingTabs } from '@/components/ui/SlidingTabs';
+import { UnderlineTabs } from '@/components/ui/UnderlineTabs';
 import { SavedRow } from '@/components/ui/SuccessCheck';
 import { InlineDiff } from '@/components/affectui/inline-diff';
 import { EmptyState } from '@/components/ui/empty-state-clean';
+import { Card, CardContent, CardFooter } from '@/components/ui/card-clean';
+import { Button } from '@/components/ui/button-clean';
 import type { BrainstormMessage, Suggestion } from '@/lib/github-store';
 import { cues } from '@/lib/browser-llm';
 
@@ -198,7 +200,7 @@ export function EllisSidebar({
     <OrbStateProvider state={orbState}>
     <div className="kin-ellis" data-variant={variant} data-orb={orbState}>
       <div className="kin-ellis__head">
-        <SlidingTabs
+        <UnderlineTabs
           label="Side panel"
           value={tab}
           onChange={onTabChange}
@@ -239,12 +241,22 @@ export function EllisSidebar({
               <SavedRow key={a.id} title="Edit applied to your draft" detail={a.label} />
             ))}
             {notes.map(s => (
-              <div key={s.id} className="kin-note">
-                <p className="kin-note__text">{s.content}</p>
-                <button type="button" className="kin-note__dismiss" onClick={() => onDismissSuggestion(s.id)}>
-                  Dismiss
-                </button>
-              </div>
+              <Card key={s.id} className="kin-note" as="article">
+                <CardContent className="kin-note__body">
+                  <p className="kin-note__text">{s.content}</p>
+                </CardContent>
+                <CardFooter className="kin-note__foot">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="kin-note__dismiss"
+                    onClick={() => onDismissSuggestion(s.id)}
+                  >
+                    Dismiss
+                  </Button>
+                </CardFooter>
+              </Card>
             ))}
           </div>
         ) : (
