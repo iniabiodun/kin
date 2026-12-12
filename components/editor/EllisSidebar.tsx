@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CommentThread, type ThreadMessage, type CommentThreadHandle, type ReplyStream } from '@/components/affectui/comment-thread';
 import { EllisOrb, OrbStateProvider, type OrbState } from './EllisOrb';
 import { SlidingTabs } from '@/components/ui/SlidingTabs';
@@ -31,10 +31,18 @@ const STARTERS = [
 const OFFLINE_REPLY =
   "I can't answer right now, so nothing was saved from me. Your message is kept. Try again in a minute. — K.";
 
+export type SendMessageOptions = {
+  quotedText?: string;
+};
+
 interface EllisSidebarProps {
   messages: BrainstormMessage[];
   suggestions: Suggestion[];
-  onSendMessage: (message: string, onDelta: (text: string) => void) => Promise<EllisResult>;
+  onSendMessage: (
+    message: string,
+    onDelta: (text: string) => void,
+    options?: SendMessageOptions,
+  ) => Promise<EllisResult>;
   onSuggestionDone: (id: string, finalText: string) => void;
   onDismissSuggestion: (id: string) => void;
   tab: EllisTab;
@@ -42,6 +50,14 @@ interface EllisSidebarProps {
   materials: ReactNode;
   onClose?: () => void;
   variant?: 'panel' | 'sheet';
+  /** Pending highlighted passage waiting above the composer */
+  pendingPassage?: string | null;
+  onPendingPassageClear?: () => void;
+  /** Bump to focus the composer (e.g. after "Reference in sidebar") */
+  focusComposerKey?: number;
+  /** Send from the floating Ask Kin card into this thread */
+  queuedAsk?: { prompt: string; quote: string } | null;
+  onQueuedAskConsumed?: () => void;
 }
 
 function toThread(m: BrainstormMessage): ThreadMessage {
@@ -51,6 +67,7 @@ function toThread(m: BrainstormMessage): ThreadMessage {
     author: fromKin ? KIN : INI,
     createdAt: new Date(m.createdAt),
     text: fromKin ? m.content + ' — K.' : m.content,
+    quote: m.quotedText,
   };
 }
 
@@ -65,6 +82,11 @@ export function EllisSidebar({
   materials,
   onClose,
   variant = 'panel',
+  pendingPassage = null,
+  onPendingPassageClear,
+  focusComposerKey = 0,
+  queuedAsk = null,
+  onQueuedAskConsumed,
 }: EllisSidebarProps) {
   const [initial] = useState(() => messages.map(toThread));
   const [started, setStarted] = useState(messages.length > 0);
@@ -88,19 +110,23 @@ export function EllisSidebar({
   const notes = pending.filter(s => !(s.type === 'edit' && s.selectedText && s.suggestedText));
 
   const reply = useCallback(
-    async (text: string, stream: ReplyStream): Promise<ThreadMessage> => {
+    async (text: string, stream: ReplyStream, meta?: { quote?: string }): Promise<ThreadMessage> => {
       setStarted(true);
       setCount(c => c + 1);
       setOrbState('thinking');
       cues.send();
       let firstWords = true;
-      const result = await onSendMessage(text, delta => {
-        if (firstWords) {
-          firstWords = false;
-          setOrbState('idle');
-        }
-        stream.append(delta);
-      });
+      const result = await onSendMessage(
+        text,
+        delta => {
+          if (firstWords) {
+            firstWords = false;
+            setOrbState('idle');
+          }
+          stream.append(delta);
+        },
+        meta?.quote ? { quotedText: meta.quote } : undefined,
+      );
       if (result.status === 'done') {
         setCount(c => c + 1);
         cues.reply();
@@ -130,6 +156,21 @@ export function EllisSidebar({
     ro.observe(root);
     return () => ro.disconnect();
   }, [tab]);
+
+  useEffect(() => {
+    if (!focusComposerKey) return;
+    const t = window.setTimeout(() => thread.current?.focus(), 80);
+    return () => window.clearTimeout(t);
+  }, [focusComposerKey, pendingPassage]);
+
+  useEffect(() => {
+    if (!queuedAsk) return;
+    const t = window.setTimeout(() => {
+      thread.current?.send(queuedAsk.prompt, queuedAsk.quote);
+      onQueuedAskConsumed?.();
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [queuedAsk, onQueuedAskConsumed]);
 
   const sendStarter = (text: string) => thread.current?.send(text);
 
@@ -196,6 +237,8 @@ export function EllisSidebar({
               currentUser={INI}
               assistant={KIN}
               onReply={reply}
+              passage={pendingPassage}
+              onPassageClear={onPendingPassageClear}
             />
             {!started && cardBox && (
               <div className="kin-ellis__empty" style={{ top: cardBox.top, height: cardBox.height }}>

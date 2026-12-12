@@ -8,8 +8,9 @@ import {
   ChevronRight, Sparkles, Paperclip, Clock, Trash2, Calendar, Hash, BookOpen
 } from 'lucide-react';
 import { motion, useSpring, AnimatePresence } from 'framer-motion';
-import { Editor } from './Editor';
-import { EllisSidebar, type EllisResult } from './EllisSidebar';
+import { Editor, type SelectionInfo } from './Editor';
+import { EllisSidebar, type EllisResult, type SendMessageOptions } from './EllisSidebar';
+import { AskKinFloat } from './AskKinFloat';
 import { MaterialsPanel } from './MaterialsPanel';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SubtleNumber } from '@/components/ui/SubtleNumber';
@@ -18,8 +19,6 @@ import {
   getConfig,
   updateDraft,
   deleteDraft,
-  getEllisData,
-  saveEllisData,
   addBrainstormMessage,
   updateSuggestionStatus,
   type Draft,
@@ -28,6 +27,7 @@ import {
   type Material,
 } from '@/lib/github-store';
 import { streamEllis, cues } from '@/lib/browser-llm';
+import { askKinCues } from '@/lib/sounds';
 
 interface EditorViewProps {
   article: Draft & {
@@ -86,6 +86,13 @@ export function EditorView({ article }: EditorViewProps) {
   const [rightPanel, setRightPanel] = useState<'ellis' | 'materials'>('ellis');
   const [showMobilePanel, setShowMobilePanel] = useState(false);
   const [sheetShown, setSheetShown] = useState(false);
+  const [selection, setSelection] = useState<SelectionInfo | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
+  const [pendingPassage, setPendingPassage] = useState<string | null>(null);
+  const [focusComposerKey, setFocusComposerKey] = useState(0);
+  const [queuedAsk, setQueuedAsk] = useState<{ prompt: string; quote: string } | null>(null);
+  const selectionRef = useRef<SelectionInfo | null>(null);
+  selectionRef.current = selection;
   
   useEffect(() => {
     if (!showMobilePanel) {
@@ -256,16 +263,23 @@ export function EditorView({ article }: EditorViewProps) {
     saveArticle({ status: newStatus as Draft['status'] });
   }, [saveArticle]);
 
-  const handleEllisMessage = useCallback(async (message: string, onDelta: (text: string) => void): Promise<EllisResult> => {
+  const handleEllisMessage = useCallback(async (
+    message: string,
+    onDelta: (text: string) => void,
+    options?: SendMessageOptions,
+  ): Promise<EllisResult> => {
     const config = getConfig();
     if (!config) {
       return { status: 'unavailable' };
     }
 
+    const quotedText = options?.quotedText?.trim() || undefined;
+
     const userMessage = await addBrainstormMessage(config, article.id, {
       articleId: article.id,
       role: 'user',
       content: message,
+      ...(quotedText ? { quotedText } : {}),
     });
     setMessages(prev => [...prev, userMessage]);
 
@@ -276,6 +290,7 @@ export function EditorView({ article }: EditorViewProps) {
       {
         articleTitle: title,
         articleContent: content,
+        selectedPassage: quotedText,
         previousMessages: messages.slice(-10).map(m => ({
           role: (m.role === 'assistant' || m.role === 'ellis-bot' ? 'assistant' : 'user') as 'user' | 'assistant',
           content: m.content,
@@ -303,6 +318,58 @@ export function EditorView({ article }: EditorViewProps) {
     cues.unavailable();
     return { status: 'unavailable' };
   }, [article.id, title, content, messages]);
+
+  const openKinSidebar = useCallback(() => {
+    setRightPanel('ellis');
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setShowMobilePanel(true);
+    }
+  }, []);
+
+  const handleAskFromSelection = useCallback((prompt: string) => {
+    const passage = selectionRef.current?.text;
+    if (!passage) return;
+    setAskOpen(false);
+    setPendingPassage(null);
+    openKinSidebar();
+    setQueuedAsk({ prompt, quote: passage });
+  }, [openKinSidebar]);
+
+  const handleReferenceInSidebar = useCallback(() => {
+    const passage = selectionRef.current?.text;
+    if (!passage) return;
+    setAskOpen(false);
+    setPendingPassage(passage);
+    openKinSidebar();
+    setFocusComposerKey(k => k + 1);
+  }, [openKinSidebar]);
+
+  const handleSelectionChange = useCallback((next: SelectionInfo | null) => {
+    if (askOpen && next === null) {
+      // Keep the last selection while the Ask Kin card holds focus
+      return;
+    }
+    setSelection(next);
+    if (!next) setAskOpen(false);
+  }, [askOpen]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k') return;
+      const sel = selectionRef.current;
+      if (!sel?.text.trim()) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, [contenteditable="true"]') && !target.closest('.ProseMirror')) {
+        // Allow Cmd+K inside the Ask Kin card / sidebar composer to behave normally
+        if (!target.closest('.kin-ask-float')) return;
+      }
+      e.preventDefault();
+      askKinCues.select();
+      setAskOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const handleAcceptSuggestion = useCallback(async (id: string) => {
     const suggestion = suggestions.find(s => s.id === id);
@@ -391,6 +458,11 @@ export function EditorView({ article }: EditorViewProps) {
     tab: rightPanel,
     onTabChange: setRightPanel,
     materials: <MaterialsPanel articleId={article.id} materials={materials} onMaterialsChange={setMaterials} />,
+    pendingPassage,
+    onPendingPassageClear: () => setPendingPassage(null),
+    focusComposerKey,
+    queuedAsk,
+    onQueuedAskConsumed: () => setQueuedAsk(null),
   };
 
   if (showSpread) {
@@ -455,11 +527,22 @@ export function EditorView({ article }: EditorViewProps) {
               <Editor
                 content={content}
                 onChange={handleContentChange}
+                onSelectionChange={handleSelectionChange}
+                pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
               />
             </div>
           </div>
         </div>
       </div>
+
+      <AskKinFloat
+        selection={selection}
+        open={askOpen}
+        onOpen={() => setAskOpen(true)}
+        onClose={() => setAskOpen(false)}
+        onAsk={handleAskFromSelection}
+        onReferenceInSidebar={handleReferenceInSidebar}
+      />
 
       <motion.aside 
         className="kin-aside hidden lg:flex flex-col h-screen sticky top-0 relative"

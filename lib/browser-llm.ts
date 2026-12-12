@@ -26,6 +26,8 @@ export interface BrainstormContext {
   articleTitle: string;
   articleContent: string;
   previousMessages: Array<{ role: 'user' | 'assistant'; content: string }>;
+  /** Highlighted draft excerpt the user is asking about */
+  selectedPassage?: string;
 }
 
 function countWords(text: string): number {
@@ -44,14 +46,22 @@ function getEllisVoiceGuide(): string {
 
 function buildSystemPrompt(context: BrainstormContext): string {
   const voiceGuide = getEllisVoiceGuide();
+  const passage = context.selectedPassage?.trim();
   
   return `${voiceGuide}
 
 Context about the current piece:
 Title: "${context.articleTitle || 'Untitled'}"
 ${context.articleContent ? `Current draft (${countWords(context.articleContent)} words):\n${context.articleContent.slice(0, 2000)}${context.articleContent.length > 2000 ? '...' : ''}` : 'No content yet.'}
+${passage ? `\nSelected passage (focus your reply on this excerpt unless asked otherwise):\n"${passage.slice(0, 1200)}${passage.length > 1200 ? '…' : ''}"` : ''}
 
 Target length: 800-1,100 words for a typical article.`;
+}
+
+function formatUserMessage(userMessage: string, selectedPassage?: string): string {
+  const passage = selectedPassage?.trim();
+  if (!passage) return userMessage;
+  return `Selected passage:\n"${passage}"\n\n${userMessage}`;
 }
 
 function buildMessages(
@@ -64,7 +74,7 @@ function buildMessages(
       role: m.role as 'user' | 'assistant',
       content: m.content,
     })),
-    { role: 'user', content: userMessage },
+    { role: 'user', content: formatUserMessage(userMessage, context.selectedPassage) },
   ];
 }
 

@@ -22,6 +22,8 @@ export interface BrainstormMessage {
   articleId: string;
   role: 'user' | 'assistant' | 'ellis-bot';
   content: string;
+  /** Optional highlighted draft passage this message refers to (backward-compatible). */
+  quotedText?: string;
   createdAt: Date;
 }
 
