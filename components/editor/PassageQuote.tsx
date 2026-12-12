@@ -15,7 +15,7 @@ interface PassageQuoteProps {
   onClear?: () => void;
   clearLabel?: string;
   dir?: 'auto' | 'ltr' | 'rtl';
-  /** Quiet eyebrow above the quote — defaults to "From draft" on slips */
+  /** Optional quiet eyebrow above the quote — omitted by default */
   eyebrow?: string | null;
 }
 
@@ -28,12 +28,12 @@ export function PassageQuote({
   variant = 'slip',
   className,
   onClear,
-  clearLabel = 'Remove passage reference',
+  clearLabel = 'Remove passage',
   dir = 'auto',
-  eyebrow,
+  eyebrow = null,
 }: PassageQuoteProps) {
-  const showEyebrow = variant === 'slip' && eyebrow !== null;
-  const eyebrowText = eyebrow === undefined ? 'From draft' : eyebrow;
+  const showEyebrow = variant === 'slip' && Boolean(eyebrow);
+  const eyebrowText = eyebrow;
 
   const classes = [
     'kin-passage',

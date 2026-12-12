@@ -181,11 +181,11 @@ function NewEnvelope({ tearRef, tearProgress, onTearStart, onClick, isCreating }
         left: '0',
         right: '0',
         textAlign: 'center',
-        fontFamily: 'var(--font-kicker)',
-        fontSize: '16px',
+        fontFamily: 'var(--font-sans)',
+        fontSize: '13px',
         color: 'var(--kin-ink-soft)',
       }}>
-        Drag to tear the envelope, or tap to open
+        Drag or tap to open
       </div>
     </motion.div>
   );

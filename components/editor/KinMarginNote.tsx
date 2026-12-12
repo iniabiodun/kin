@@ -91,7 +91,7 @@ export function BlankPagePrompts({ prompts, onSelectPrompt }: BlankPagePromptsPr
         </svg>
       </div>
       <p className="kin-blank__text">
-        A blank page. <em>Kin has three openings from your notes if you want them.</em>
+        A blank page.
       </p>
       <div className="kin-blank__prompts">
         {prompts.map((prompt, index) => (

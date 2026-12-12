@@ -3,15 +3,14 @@
 @tailwind utilities;
 
 :root {
-  /* ---- Kin Typography System (strict font discipline!) ---- */
-  /* Nanum Pen Script: warm personal kicker - clean upright handwriting, NOT cursive */
-  --font-kicker: 'Nanum Pen Script', cursive;
-  /* Geist Serif: editorial headlines and reading prose */
+  /* ---- Kin Typography System — disciplined 2-font studio ---- */
+  /* Geist Serif: editorial headlines and draft prose */
   --font-serif: var(--font-geist-serif), Georgia, 'Times New Roman', serif;
-  /* Geist Sans: crisp UI labels and action rows */
+  /* Geist Sans: all UI chrome, metadata, companion, brand marks */
   --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  /* Geist Mono: typewriter metadata (issue numbers, word counts, dates) */
-  --font-mono: var(--font-geist-mono), ui-monospace, 'SF Mono', monospace;
+  /* Legacy aliases → Sans (Mono / handwriting retired from product chrome) */
+  --font-kicker: var(--font-sans);
+  --font-mono: var(--font-sans);
 
   /* ---- Kin Cotton Paper Palette (high-end warm-white, NO yellowed staining) ---- */
   --kin-cotton: #FAF9F6;        /* Bright clean cotton rag paper */
@@ -28,12 +27,13 @@
   --kin-hairline-strong: rgba(60, 50, 35, 0.08);
   /* Whisper top-lit sheen for interactive controls (@ludvigrask_) */
   --kin-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 100%);
-  /* Soft recessed-folio sheet lift (@shedsgns) — whisper multi-stop, not muddy */
+  /* Soft recessed-folio sheet lift — blended hairline + whisper downward-only */
+  /* Tuned at 2×: luminous veil over warm desk, not a bright opaque card */
+  --kin-folio-sheet-veil: rgba(255, 255, 255, 0.44);
   --kin-folio-sheet-shadow:
     0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
-    0 1px 1px rgba(60, 50, 35, 0.025),
-    0 6px 16px rgba(60, 50, 35, 0.035),
-    0 16px 36px rgba(60, 50, 35, 0.025);
+    0 1px 1px rgba(60, 50, 35, 0.02),
+    0 6px 14px rgba(60, 50, 35, 0.028);
   --kin-red-pencil: #E24A1D;    /* Red-pencil accent for Kin's margin notes */
   --kin-red-pencil-alt: #F54E00;
   --kin-radius: 4px;
@@ -116,12 +116,16 @@ html {
   letter-spacing: 0.005em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 
 body {
   background: var(--bg-canvas);
   color: var(--text-primary);
   min-height: 100vh;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 
 a, time {
@@ -538,10 +542,13 @@ h1, h2, h3,
   max-width: 220px;
   padding: 88px 20px 32px 28px;
   box-sizing: border-box;
-  min-height: 100vh;
-  position: sticky;
-  top: 0;
-  align-self: flex-start;
+  min-height: 0;
+  height: 100%;
+  align-self: stretch;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 .kin-rail__inner {
   display: flex;
@@ -587,7 +594,8 @@ h1, h2, h3,
 }
 .kin-rail__value {
   margin: 0;
-  font: 400 13px/1.35 var(--font-mono);
+  font: 400 13px/1.35 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   color: var(--kin-ink);
   letter-spacing: 0;
 }
@@ -689,6 +697,8 @@ h1, h2, h3,
 .kin-ellis__notes {
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 .kin-ellis__tab-label { display: inline-flex; align-items: baseline; gap: 0; }
 .kin-ellis__tab-count { font-variant-numeric: tabular-nums; opacity: 0.72; }
@@ -699,11 +709,15 @@ h1, h2, h3,
   flex: none;
   max-height: 50%;
   overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 .kin-ellis__suggestions--page {
   max-height: none;
   flex: 1 1 auto;
   overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
   padding: 0 var(--kin-s2) var(--kin-s2);
   min-width: 0;
   align-content: start;
@@ -862,9 +876,11 @@ h1, h2, h3,
 .kin-ellis__empty-mark { display: block; width: 32px; height: 32px; }
 .kin-ellis__empty-mark svg { width: 100%; height: 100%; }
 .kin-ellis__empty-title {
-  font-family: var(--font-serif);
-  font-size: 18px;
-  line-height: 24px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 22px;
+  letter-spacing: 0.01em;
   color: var(--text-primary);
 }
 .kin-ellis__empty-text {
@@ -999,6 +1015,9 @@ h1, h2, h3,
   border-radius: var(--kin-radius) var(--kin-radius) 0 0;
   background: var(--bg-panel);
   box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 .kin-sheet__handle {
   flex: none;
@@ -1041,6 +1060,8 @@ h1, h2, h3,
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 .kin-materials__empty { margin: var(--kin-s1) 0; }
 .kin-materials__list {
@@ -1661,6 +1682,20 @@ h1, h2, h3,
 
 /* 08 Page side-by-side: Drafts (page 1) leaves left, the editor (page 2) leaves right */
 .kin-page { min-height: 100%; }
+/* Lock the document when the fixed editor shell is mounted — no outer rubber-band */
+html:has(.kin-desk--editor),
+body:has(.kin-desk--editor) {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+}
+.kin-page:has(.kin-desk--editor) {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 .kin-page[data-page="1"] { --kin-page-from-x: calc(var(--page-slide-distance) * -1); }
 .kin-page[data-page="2"] { --kin-page-from-x: var(--page-slide-distance); }
 .kin-page[data-phase="exit"],
@@ -1883,7 +1918,12 @@ small, .kin-mono { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: 
 .kin-ellis .ui-ct__card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .kin-ellis .ui-ct__text { font-size: 14px; line-height: 21px; letter-spacing: 0.01em; }
 .kin-ellis .ui-ct__name { font-size: 13px; font-weight: 500; letter-spacing: 0; }
-.kin-ellis .ui-ct__time, .kin-ellis__count, .ui-ct__count { font: 12px/20px var(--taste-mono); letter-spacing: 0; color: var(--taste-ink-text); }
+.kin-ellis .ui-ct__time, .kin-ellis__count, .ui-ct__count {
+  font: 12px/20px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--taste-ink-text);
+}
 .kin-ellis .ui-ct__note { margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--taste-ink-text); }
 .kin-ellis .ui-ct__note::before { content: "—  "; }
 .kin-ellis .ui-ct__avatar--initials { font: 500 11px/1 var(--taste-sans); color: var(--taste-ink-text); }
@@ -2117,6 +2157,55 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   .kin-editor-card > .panel { flex: 1 1 auto; }
 }
 
+/* Fixed editor shell — inner panes scroll; outer document never rubber-bands */
+.kin-desk--editor {
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0 !important;
+  overflow: hidden;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+}
+.kin-desk--editor > .kin-desk__workspace {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+}
+.kin-desk--editor .kin-desk__stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.kin-desk--editor .kin-editor-head {
+  flex: none;
+  position: relative;
+  top: auto;
+}
+.kin-desk--editor .kin-editor-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  -webkit-overflow-scrolling: touch;
+}
+.kin-desk--editor .kin-aside {
+  height: 100%;
+  max-height: 100%;
+  position: relative;
+  top: auto;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 /* ==========================================================================
    Kin Craft Redesign — Writing Desk, Shelf, Envelopes, Editor
    High-end warm-white cotton rag paper with crisp editorial typography
@@ -2189,16 +2278,16 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   object-fit: contain;
 }
 
-/* Kicker in Nanum Pen (warm personal greeting) */
+/* Quiet greeting — Sans, not handwriting */
 .kin-desk__kicker {
-  font-family: var(--font-kicker);
-  font-size: 24px;
-  line-height: 1.3;
-  color: var(--kin-ink);
-  margin-bottom: 8px;
-  letter-spacing: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--kin-ink-soft);
+  margin-bottom: 10px;
+  letter-spacing: 0.02em;
   font-style: normal;
-  font-weight: 400;
+  font-weight: 500;
 }
 
 /* Main headline in Geist Serif */
@@ -2285,8 +2374,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 }
 
 .kin-desk__row-meta {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--kin-ink-soft);
 }
 
@@ -2566,8 +2656,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 }
 
 .kin-shelf__cover-info {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 10px;
+  font-variant-numeric: tabular-nums;
   color: rgba(255, 255, 255, 0.9);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2637,7 +2728,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   position: absolute;
   left: 24px;
   bottom: 32%;
-  font-family: var(--font-kicker);
+  font-family: var(--font-serif);
   font-size: 22px;
   color: var(--kin-ink);
 }
@@ -2646,8 +2737,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   position: absolute;
   left: 24px;
   bottom: calc(32% - 28px);
-  font-family: var(--font-kicker);
-  font-size: 16px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   color: var(--kin-ink-soft);
 }
 
@@ -2681,7 +2773,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding: 8px 16px;
   border: 2px solid currentColor;
   border-radius: 4px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -2761,8 +2853,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding: 4px 8px;
   background: var(--kin-panel);
   border-radius: 4px;
-  font-family: var(--font-kicker);
-  font-size: 14px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
   color: var(--kin-red-pencil);
 }
 
@@ -2813,8 +2906,10 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 }
 
 .kin-margin-note__sig {
-  font-family: var(--font-kicker);
-  font-size: 14px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   color: var(--kin-ink-soft);
   margin-bottom: 12px;
 }
@@ -2981,8 +3076,9 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-spread__pagenum {
   position: absolute;
   bottom: 24px;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   color: var(--kin-ink-soft);
 }
 
@@ -3062,7 +3158,8 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 
 /* ---- Highlight → Ask Kin ---- */
 .font-hand {
-  font-family: var(--font-kicker);
+  /* Handwriting retired — brand marks stay in Sans */
+  font-family: var(--font-sans);
 }
 
 .prose-editor .kin-ask-pin {
@@ -3137,11 +3234,12 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 
 .kin-ask-card__kicker {
   display: block;
-  font-family: var(--font-kicker);
-  font-size: 22px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
   line-height: 1;
   color: var(--kin-red-pencil);
-  letter-spacing: 0;
+  letter-spacing: 0.04em;
 }
 
 .kin-ask-card__body.ui-crdc__body {
@@ -3483,7 +3581,8 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   letter-spacing: -0.01em;
 }
 .kin-desk[data-structure="editorial"] .kin-rail__value {
-  font: 400 12.5px/1.4 var(--font-mono);
+  font: 400 12.5px/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--kin-ink) 72%, transparent);
 }
 .kin-desk[data-structure="editorial"] .kin-ellis__head {
@@ -3547,9 +3646,8 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   border-bottom-color: transparent;
 }
 
-/* ========== 2. folio — Recessed Folio (soften shadows, elevate craft) ========== */
+/* ========== 2. folio — Recessed Folio (translucent white veil over warm desk) ========== */
 .kin-desk[data-structure="folio"] {
-  /* ~2% lightness step below elevated cotton sheet */
   background: var(--kin-cotton-desk) !important;
 }
 .kin-desk[data-structure="folio"] .kin-editor-head {
@@ -3560,10 +3658,10 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding-right: 8px;
 }
 .kin-desk[data-structure="folio"] .kin-editor-card > .panel {
-  background: var(--kin-cotton);
+  /* Subtle luminous white opacity — calm lift over warm desk, not a bright card */
+  background: var(--kin-folio-sheet-veil);
   border: 0;
   border-radius: 14px;
-  /* Depth from surface contrast + blended hairline + whisper multi-stop (@shedsgns) */
   box-shadow: var(--kin-folio-sheet-shadow);
 }
 .kin-desk[data-structure="folio"] .kin-aside {
@@ -3582,22 +3680,26 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="folio"] .kin-rail__label {
   letter-spacing: 0.12em;
 }
-/* Floating composer: tiny soft downward lift + blended hairline ring */
+/* Child surfaces stay softer than the middle sheet veil — never starker white */
+.kin-desk[data-structure="folio"] .kin-ellis .ui-ct__card {
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+  border-color: transparent;
+}
 .kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer {
-  background-color: var(--kin-cotton);
+  background-color: rgba(255, 255, 255, 0.36);
   background-image: var(--kin-sheen);
   border: 0;
   box-shadow:
-    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.06),
-    0 2px 6px rgba(60, 50, 35, 0.03),
-    0 8px 18px rgba(60, 50, 35, 0.035);
+    0 0 0 var(--kin-hairline) rgba(60, 50, 35, 0.055),
+    0 2px 6px rgba(60, 50, 35, 0.025);
   margin: 8px 14px 18px;
 }
 .kin-desk[data-structure="folio"] .kin-ellis .ui-ct__composer:focus-within {
+  background-color: rgba(255, 255, 255, 0.52);
   box-shadow:
     0 0 0 1.5px color-mix(in srgb, var(--kin-red-pencil) 26%, transparent),
-    0 2px 8px rgba(60, 50, 35, 0.04),
-    0 10px 22px rgba(60, 50, 35, 0.04);
+    0 2px 8px rgba(60, 50, 35, 0.03);
 }
 .kin-desk[data-structure="folio"] .kin-materials__list {
   border-top-color: var(--kin-hairline-color);
@@ -3605,18 +3707,28 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
 .kin-desk[data-structure="folio"] .kin-materials__li {
   border-bottom-color: var(--kin-hairline-color);
 }
+.kin-desk[data-structure="folio"] .kin-materials__chip[aria-pressed="true"],
+.kin-desk[data-structure="folio"] .kin-materials__chip:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
 .kin-desk[data-structure="folio"] .kin-materials__row:hover {
-  background: color-mix(in srgb, var(--kin-cotton) 72%, transparent);
+  background: rgba(255, 255, 255, 0.24);
 }
 .kin-desk[data-structure="folio"] .kin-note {
   border-bottom-color: var(--kin-hairline-color);
 }
 .kin-desk[data-structure="folio"] .kin-note:hover {
-  background: color-mix(in srgb, var(--kin-cotton) 72%, transparent);
+  background: rgba(255, 255, 255, 0.24);
 }
 .kin-desk[data-structure="folio"] .kin-passage {
-  background: color-mix(in srgb, var(--kin-cotton) 78%, transparent);
+  background: rgba(255, 255, 255, 0.3);
   box-shadow: 0 0 0 var(--kin-hairline) var(--kin-hairline-soft);
+}
+.kin-desk[data-structure="folio"] .kin-chip {
+  background: rgba(255, 255, 255, 0.26);
+}
+.kin-desk[data-structure="folio"] .kin-chip:hover {
+  background: rgba(255, 255, 255, 0.36);
 }
 
 /* ========== 3. atelier — Floating Studio (kept for A/B) ========== */
@@ -3653,7 +3765,7 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   padding: 14px 16px 8px;
 }
 .kin-desk[data-structure="atelier"] .kin-ellis .ui-ct__composer {
-  background-color: #fff;
+  background-color: rgba(255, 255, 255, 0.92);
   background-image: var(--kin-sheen);
   border: 0;
   box-shadow:

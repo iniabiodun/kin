@@ -152,7 +152,7 @@ export function AskKinFloat({
         <Card className="kin-ask-card">
           <CardHeader
             titleAs="p"
-            title={<span className="kin-ask-card__kicker font-hand">Ask Kin</span>}
+            title={<span className="kin-ask-card__kicker">Ask Kin</span>}
             action={
               <IconButton
                 icon={<X strokeWidth={1.5} />}
@@ -180,8 +180,8 @@ export function AskKinFloat({
                 className="kin-ask-float__input"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Ask Kin about this passage…"
-                aria-label="Ask Kin about this passage"
+                placeholder="Ask…"
+                aria-label="Ask Kin"
               />
               <IconButton
                 type="submit"
@@ -219,7 +219,7 @@ export function AskKinFloat({
                 onReferenceInSidebar();
               }}
             >
-              Reference in sidebar
+              Open in Kin
             </Button>
           </CardFooter>
         </Card>

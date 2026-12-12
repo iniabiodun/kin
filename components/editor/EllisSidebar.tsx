@@ -18,20 +18,19 @@ export type EllisResult =
   | { status: 'cut'; partial: string }
   | { status: 'unavailable' };
 
-const CUT_NOTE = 'Kin was cut off here. This reply was not saved. — K.';
+const CUT_NOTE = 'Cut off — not saved. — K.';
 
 const KIN = { name: 'Kin', assistant: true, avatar: <EllisOrb /> };
 const INI = { name: 'Ini' };
 
 const STARTERS = [
   'Suggest a headline',
-  'What is the argument here?',
+  'What is the argument?',
   'Tighten the opening',
   'What is missing?',
 ];
 
-const OFFLINE_REPLY =
-  "I can't answer right now, so nothing was saved from me. Your message is kept. Try again in a minute. — K.";
+const OFFLINE_REPLY = "Can't answer right now. Try again in a minute. — K.";
 
 export type SendMessageOptions = {
   quotedText?: string;
@@ -95,7 +94,6 @@ export function EllisSidebar({
 }: EllisSidebarProps) {
   const [initial] = useState(() => messages.map(toThread));
   const [started, setStarted] = useState(messages.length > 0);
-  const [count, setCount] = useState(messages.length);
   const [orbState, setOrbState] = useState<OrbState>('idle');
   const sentTimer = useRef<number | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
@@ -118,7 +116,6 @@ export function EllisSidebar({
   const reply = useCallback(
     async (text: string, stream: ReplyStream, meta?: { quote?: string }): Promise<ThreadMessage> => {
       setStarted(true);
-      setCount(c => c + 1);
       setOrbState('thinking');
       cues.send();
       let firstWords = true;
@@ -134,7 +131,6 @@ export function EllisSidebar({
         meta?.quote ? { quotedText: meta.quote } : undefined,
       );
       if (result.status === 'done') {
-        setCount(c => c + 1);
         cues.reply();
         setOrbState('sent');
         if (sentTimer.current) window.clearTimeout(sentTimer.current);
@@ -205,11 +201,6 @@ export function EllisSidebar({
           onChange={onTabChange}
           items={tabItems}
         />
-        {tab === 'ellis' && count > 0 && (
-          <span className="kin-ellis__count">
-            {count} {count === 1 ? 'message' : 'messages'}
-          </span>
-        )}
         {onClose && (
           <button type="button" className="kin-ellis__close" aria-label="Close" onClick={onClose}>
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
@@ -230,14 +221,14 @@ export function EllisSidebar({
               <InlineDiff
                 key={s.id}
                 className="kin-ellis__diff"
-                label={s.content ? `Kin · ${s.content}` : 'Suggested by Kin — K.'}
+                label={s.content ? s.content : 'Suggested'}
                 original={s.selectedText ?? ''}
                 suggested={s.suggestedText ?? ''}
                 onDone={finalText => markApplied(s.id, s.content || 'Suggested edit', s.selectedText ?? '', finalText)}
               />
             ))}
             {applied.map(a => (
-              <SavedRow key={a.id} title="Edit applied to your draft" detail={a.label} />
+              <SavedRow key={a.id} title="Applied" detail={a.label} />
             ))}
             {notes.map(s => (
               <article key={s.id} className="kin-note">
@@ -261,8 +252,7 @@ export function EllisSidebar({
             className="kin-ellis__notes-empty"
             bare
             tall
-            title="No open notes"
-            text="When Kin leaves margin notes or suggested edits, they land here — leaving the chat free to think."
+            title="No notes"
           />
         )}
       </div>
@@ -285,8 +275,7 @@ export function EllisSidebar({
                 <span className="kin-ellis__empty-mark">
                   <EllisOrb size={32} />
                 </span>
-                <p className="kin-ellis__empty-title">Think it through with Kin</p>
-                <p className="kin-ellis__empty-text">Kin reads this draft and asks good questions. Start with one of these, or write your own below.</p>
+                <p className="kin-ellis__empty-title">Ask Kin</p>
                 <div className="kin-ellis__starters">
                   {STARTERS.map(s => (
                     <button key={s} type="button" className="kin-chip" onClick={() => sendStarter(s)}>

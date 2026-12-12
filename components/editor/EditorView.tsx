@@ -462,11 +462,11 @@ export function EditorView({ article }: EditorViewProps) {
 
   return (
     <div
-      className="kin-desk min-h-screen flex flex-col lg:flex-row"
+      className="kin-desk kin-desk--editor flex flex-col lg:flex-row"
       data-structure={structure}
       style={{ background: 'var(--kin-cotton)' }}
     >
-      <div className="flex-1 flex min-w-0">
+      <div className="kin-desk__workspace">
         {/* Left margin rail — full original Details, book-margin quiet */}
         <aside className="kin-rail hidden xl:flex" aria-label="Details" data-collapsible={structure === 'atelier' || undefined}>
           <div className="kin-rail__inner">
@@ -514,13 +514,13 @@ export function EditorView({ article }: EditorViewProps) {
               className="kin-rail__delete"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Delete draft
+              Delete
             </button>
           </div>
         </aside>
 
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="kin-editor-head sticky top-0 z-30 px-4 py-3" style={{ background: 'var(--kin-cotton)' }}>
+        <div className="kin-desk__stage">
+          <header className="kin-editor-head z-30 px-4 py-3" style={{ background: 'var(--kin-cotton)' }}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm min-w-0">
                 <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
@@ -539,10 +539,10 @@ export function EditorView({ article }: EditorViewProps) {
                     color: 'var(--kin-ink-soft)', 
                     border: '1px solid var(--kin-line)',
                   }}
-                  title="Read it back"
+                  title="Read"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
-                  Read it back
+                  Read
                 </button>
                 {isSaving && (
                   <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
@@ -586,7 +586,7 @@ export function EditorView({ article }: EditorViewProps) {
       />
 
       <motion.aside 
-        className="kin-aside hidden lg:flex flex-col h-screen sticky top-0 relative"
+        className="kin-aside hidden lg:flex flex-col relative"
         style={{ 
           width: springWidth,
           flexShrink: 0,
@@ -674,13 +674,13 @@ export function EditorView({ article }: EditorViewProps) {
       <ConfirmDialog
         open={confirmDelete}
         title="Delete this draft?"
-        confirmLabel="Delete draft"
-        cancelLabel="Keep draft"
+        confirmLabel="Delete"
+        cancelLabel="Keep"
         busy={deleting}
         onConfirm={handleDeleteArticle}
         onCancel={() => setConfirmDelete(false)}
       >
-        "{title || 'Untitled'}" and your conversation with Ellis will be removed. This can't be undone.
+        “{title || 'Untitled'}” will be removed.
       </ConfirmDialog>
 
       <VariantSwitcher value={structure} onChange={setStructure} />

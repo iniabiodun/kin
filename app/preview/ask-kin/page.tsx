@@ -63,7 +63,7 @@ const SAMPLE_MATERIALS: Material[] = [
     id: 'mat-4',
     articleId: 'preview-ask-kin',
     type: 'style-guide',
-    title: 'Kin cotton-paper world: #FAF9F6, #F3EFE7, #E24A1D, Geist Sans / Serif / Mono',
+    title: 'Kin cotton-paper world: #FAF9F6, #F3EFE7, #E24A1D, Geist Sans / Serif',
     content:
       'Surfaces stay warm and quiet. Accent is red-pencil, never purple glow. Cards are paper slips; no dashboard chrome in the hero or the margin.',
     createdAt: FIXED_DATE,
