@@ -17,10 +17,12 @@ type Dir = 'forward' | 'back';
 const EXIT_MS = 250;
 const ENTER_MS = 250;
 
-function pageOf(path: string): '1' | '2' | null {
+function pageOf(path: string): '1' | '2' | '3' | '4' | null {
   const pathOnly = path.split('?')[0];
   if (pathOnly === '/' || pathOnly === '') return '1';
-  if (pathOnly === '/editor' || pathOnly === '/editor/') return '2';
+  if (pathOnly === '/shelf' || pathOnly === '/shelf/') return '2';
+  if (pathOnly === '/envelopes' || pathOnly === '/envelopes/') return '3';
+  if (pathOnly === '/editor' || pathOnly === '/editor/') return '4';
   return null;
 }
 
@@ -28,7 +30,7 @@ function dirFor(from: string, to: string): Dir | null {
   const a = pageOf(from);
   const b = pageOf(to);
   if (!a || !b || a === b) return null;
-  return a === '1' ? 'forward' : 'back';
+  return a < b ? 'forward' : 'back';
 }
 
 let pendingEnter: Dir | null = null;

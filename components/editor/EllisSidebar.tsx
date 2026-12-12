@@ -16,9 +16,9 @@ export type EllisResult =
   | { status: 'cut'; partial: string }
   | { status: 'unavailable' };
 
-const CUT_NOTE = 'Ellis was cut off here. This reply was not saved.';
+const CUT_NOTE = 'Kin was cut off here. This reply was not saved. — K.';
 
-const ELLIS = { name: 'Ellis', assistant: true, avatar: <EllisOrb /> };
+const KIN = { name: 'Kin', assistant: true, avatar: <EllisOrb /> };
 const INI = { name: 'Ini' };
 
 const STARTERS = [
@@ -29,7 +29,7 @@ const STARTERS = [
 ];
 
 const OFFLINE_REPLY =
-  "I can't answer right now, so nothing was saved from me. Your message is kept. Try again in a minute.";
+  "I can't answer right now, so nothing was saved from me. Your message is kept. Try again in a minute. — K.";
 
 interface EllisSidebarProps {
   messages: BrainstormMessage[];
@@ -45,12 +45,12 @@ interface EllisSidebarProps {
 }
 
 function toThread(m: BrainstormMessage): ThreadMessage {
-  const fromEllis = m.role === 'assistant' || m.role === 'ellis-bot';
+  const fromKin = m.role === 'assistant' || m.role === 'ellis-bot';
   return {
     id: m.id,
-    author: fromEllis ? ELLIS : INI,
+    author: fromKin ? KIN : INI,
     createdAt: new Date(m.createdAt),
-    text: m.content,
+    text: fromKin ? m.content + ' — K.' : m.content,
   };
 }
 
@@ -112,9 +112,9 @@ export function EllisSidebar({
       cues.unavailable();
       setOrbState('idle');
       if (result.status === 'cut') {
-        return { id: `cut-${Date.now()}`, author: ELLIS, createdAt: Date.now(), text: result.partial, note: CUT_NOTE };
+        return { id: `cut-${Date.now()}`, author: KIN, createdAt: Date.now(), text: result.partial, note: CUT_NOTE };
       }
-      return { id: `offline-${Date.now()}`, author: ELLIS, createdAt: Date.now(), text: OFFLINE_REPLY };
+      return { id: `offline-${Date.now()}`, author: KIN, createdAt: Date.now(), text: OFFLINE_REPLY };
     },
     [onSendMessage],
   );
@@ -141,7 +141,7 @@ export function EllisSidebar({
           label="Side panel"
           value={tab}
           onChange={onTabChange}
-          items={[{ value: 'ellis', label: 'Ellis' }, { value: 'materials', label: 'Materials' }]}
+          items={[{ value: 'ellis', label: 'Kin' }, { value: 'materials', label: 'Materials' }]}
         />
         {tab === 'ellis' && count > 0 && (
           <span className="kin-ellis__count">
@@ -167,7 +167,7 @@ export function EllisSidebar({
                 <InlineDiff
                   key={s.id}
                   className="kin-ellis__diff"
-                  label={s.content ? `Ellis · ${s.content}` : 'Suggested by Ellis'}
+                  label={s.content ? `Kin · ${s.content}` : 'Suggested by Kin — K.'}
                   original={s.selectedText ?? ''}
                   suggested={s.suggestedText ?? ''}
                   onDone={finalText => markApplied(s.id, s.content || 'Suggested edit', s.selectedText ?? '', finalText)}
@@ -190,11 +190,11 @@ export function EllisSidebar({
           <div className="kin-ellis__thread" ref={threadRef}>
             <CommentThread
               ref={thread}
-              placeholder="Ask Ellis…"
-              title="Ellis"
+              placeholder="Ask Kin…"
+              title="Kin"
               messages={initial}
               currentUser={INI}
-              assistant={ELLIS}
+              assistant={KIN}
               onReply={reply}
             />
             {!started && cardBox && (
@@ -202,8 +202,8 @@ export function EllisSidebar({
                 <span className="kin-ellis__empty-mark">
                   <EllisOrb size={32} />
                 </span>
-                <p className="kin-ellis__empty-title">Think it through with Ellis</p>
-                <p className="kin-ellis__empty-text">Ellis reads this draft and asks good questions. Start with one of these, or write your own below.</p>
+                <p className="kin-ellis__empty-title">Think it through with Kin</p>
+                <p className="kin-ellis__empty-text">Kin reads this draft and asks good questions. Start with one of these, or write your own below.</p>
                 <div className="kin-ellis__starters">
                   {STARTERS.map(s => (
                     <button key={s} type="button" className="kin-chip" onClick={() => sendStarter(s)}>

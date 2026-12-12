@@ -3,22 +3,37 @@
 @tailwind utilities;
 
 :root {
-  /* Geist font families */
+  /* ---- Kin Typography System (strict font discipline!) ---- */
+  /* Nanum Pen Script: warm personal kicker - clean upright handwriting, NOT cursive */
+  --font-kicker: 'Nanum Pen Script', cursive;
+  /* Geist Serif: editorial headlines and reading prose */
+  --font-serif: var(--font-geist-serif), Georgia, 'Times New Roman', serif;
+  /* Geist Sans: crisp UI labels and action rows */
   --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  /* GROK.md: Geist and system monospace only, so the old serif alias is Geist Sans */
-  --font-serif: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, monospace;
+  /* Geist Mono: typewriter metadata (issue numbers, word counts, dates) */
+  --font-mono: var(--font-geist-mono), ui-monospace, 'SF Mono', monospace;
 
-  /* ---- Cursor light (GROK.md): the single source of truth. Everything below points at these. ---- */
-  --taste-ground: #f7f7f4;
-  --taste-panel: #f2f1ed;
-  --taste-ink: #26251e;
-  --taste-line: rgba(38, 37, 30, 0.1);
-  --taste-accent: #f54e00;
-  --taste-radius: 4px;
-  --taste-ink-soft: rgba(38, 37, 30, 0.6);
-  --taste-sans: var(--font-geist-sans), 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --taste-mono: ui-monospace, monospace;
+  /* ---- Kin Cotton Paper Palette (high-end warm-white, NO yellowed staining) ---- */
+  --kin-cotton: #FAF9F6;        /* Bright clean cotton rag paper */
+  --kin-cotton-warm: #F7F7F4;   /* Slightly warmer variant */
+  --kin-panel: #F5F4F0;         /* Panel surface */
+  --kin-ink: #26251E;           /* Warm espresso ink */
+  --kin-ink-soft: rgba(38, 37, 30, 0.64);
+  --kin-line: rgba(38, 37, 30, 0.12);  /* 1px hairline borders */
+  --kin-red-pencil: #E24A1D;    /* Red-pencil accent for Kin's margin notes */
+  --kin-red-pencil-alt: #F54E00;
+  --kin-radius: 4px;
+
+  /* Legacy mappings for compatibility */
+  --taste-ground: var(--kin-cotton);
+  --taste-panel: var(--kin-panel);
+  --taste-ink: var(--kin-ink);
+  --taste-line: var(--kin-line);
+  --taste-accent: var(--kin-red-pencil);
+  --taste-radius: var(--kin-radius);
+  --taste-ink-soft: var(--kin-ink-soft);
+  --taste-sans: var(--font-sans);
+  --taste-mono: var(--font-mono);
   --taste-ease: cubic-bezier(0.4, 0, 0.2, 1);
   /* Spec states for the charcoal primary action */
   --taste-ink-hover: #3c3b34;
@@ -1762,3 +1777,946 @@ textarea.kin-title { display: block; resize: none; overflow: hidden; field-sizin
   }
   .kin-editor-card > .panel { flex: 1 1 auto; }
 }
+
+/* ==========================================================================
+   Kin Craft Redesign — Writing Desk, Shelf, Envelopes, Editor
+   High-end warm-white cotton rag paper with crisp editorial typography
+   ========================================================================== */
+
+/* ---- Writing Desk Home (Option B split-screen) ---- */
+.kin-desk {
+  min-height: 100vh;
+  display: flex;
+  background: var(--kin-cotton);
+}
+
+.kin-desk__illustration {
+  flex: 0 0 50%;
+  position: relative;
+  overflow: hidden;
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .kin-desk__illustration {
+    display: block;
+  }
+}
+
+.kin-desk__illustration img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0;
+  transition: opacity 1.2s ease-in-out;
+}
+
+.kin-desk__illustration img.is-visible {
+  opacity: 1;
+}
+
+.kin-desk__content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px 32px;
+  position: relative;
+  background: var(--kin-cotton);
+}
+
+@media (min-width: 768px) {
+  .kin-desk__content {
+    padding: 64px 56px;
+    max-width: 600px;
+  }
+}
+
+/* Kin companion emblem (top right) */
+.kin-desk__emblem {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  width: 36px;
+  height: 36px;
+}
+
+.kin-desk__emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Kicker in Nanum Pen (warm personal greeting) */
+.kin-desk__kicker {
+  font-family: var(--font-kicker);
+  font-size: 24px;
+  line-height: 1.3;
+  color: var(--kin-ink);
+  margin-bottom: 8px;
+  letter-spacing: 0;
+  font-style: normal;
+  font-weight: 400;
+}
+
+/* Main headline in Geist Serif */
+.kin-desk__headline {
+  font-family: var(--font-serif);
+  font-size: 42px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  color: var(--kin-ink);
+  margin-bottom: 16px;
+}
+
+@media (min-width: 768px) {
+  .kin-desk__headline {
+    font-size: 52px;
+  }
+}
+
+/* Context line about latest draft */
+.kin-desk__context {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--kin-ink-soft);
+  margin-bottom: 40px;
+}
+
+/* Action rows */
+.kin-desk__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.kin-desk__row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 0;
+  border-top: 1px solid var(--kin-line);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+  position: relative;
+}
+
+.kin-desk__row:last-child {
+  border-bottom: 1px solid var(--kin-line);
+}
+
+.kin-desk__row:hover {
+  background-color: rgba(38, 37, 30, 0.02);
+}
+
+.kin-desk__row--primary {
+  background-color: rgba(38, 37, 30, 0.03);
+}
+
+.kin-desk__row--primary:hover {
+  background-color: rgba(38, 37, 30, 0.05);
+}
+
+.kin-desk__row-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--kin-ink);
+  opacity: 0.6;
+}
+
+.kin-desk__row-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.kin-desk__row-title {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--kin-ink);
+}
+
+.kin-desk__row-meta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--kin-ink-soft);
+}
+
+.kin-desk__row-arrow {
+  flex-shrink: 0;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  color: var(--kin-ink-soft);
+  transition: transform 150ms ease;
+}
+
+.kin-desk__row:hover .kin-desk__row-arrow {
+  transform: translateX(4px);
+}
+
+/* Kin companion mark in row */
+.kin-desk__row-kin-mark {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kin-desk__row-kin-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--kin-ink);
+}
+
+.kin-desk__row-kin-tick {
+  width: 4px;
+  height: 8px;
+  border-right: 2px solid var(--kin-red-pencil);
+  transform: rotate(45deg) translateY(-1px);
+}
+
+/* ---- Navigation bar ---- */
+.kin-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  background: var(--kin-cotton);
+  border-top: 1px solid var(--kin-line);
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+}
+
+@media (min-width: 768px) {
+  .kin-nav {
+    position: static;
+    margin-top: auto;
+    padding: 24px 0 0;
+    background: transparent;
+    border-top: none;
+  }
+}
+
+.kin-nav__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--kin-ink-soft);
+  transition: all 150ms ease;
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.kin-nav__item:hover {
+  color: var(--kin-ink);
+  background: rgba(38, 37, 30, 0.04);
+}
+
+.kin-nav__item.is-active {
+  color: var(--kin-ink);
+  background: var(--kin-panel);
+  border-color: var(--kin-line);
+}
+
+/* ---- The Shelf (In Good Company) with Evil Rabbit fanning ---- */
+.kin-shelf {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--kin-cotton);
+  padding: 24px;
+}
+
+.kin-shelf__header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.kin-shelf__title {
+  font-family: var(--font-serif);
+  font-size: 48px;
+  line-height: 1.1;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--kin-ink);
+  margin-bottom: 16px;
+}
+
+@media (min-width: 768px) {
+  .kin-shelf__title {
+    font-size: 64px;
+  }
+}
+
+.kin-shelf__subtitle {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--kin-ink-soft);
+  margin-bottom: 24px;
+}
+
+/* Search/Ask bar */
+.kin-shelf__search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 400px;
+  margin: 0 auto 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--kin-line);
+  border-radius: 999px;
+  background: var(--kin-cotton);
+  transition: border-color 150ms ease;
+}
+
+.kin-shelf__search:focus-within {
+  border-color: var(--kin-ink-soft);
+}
+
+.kin-shelf__search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--kin-ink);
+}
+
+.kin-shelf__search-input::placeholder {
+  color: var(--kin-ink-soft);
+}
+
+.kin-shelf__search-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--kin-ink-soft);
+}
+
+.kin-shelf__search-submit {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--kin-ink);
+  color: var(--kin-cotton);
+  transition: transform 150ms ease;
+}
+
+.kin-shelf__search-submit:hover {
+  transform: scale(1.05);
+}
+
+/* Filter tabs */
+.kin-shelf__filters {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 48px;
+}
+
+.kin-shelf__filter {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--kin-ink-soft);
+  transition: all 150ms ease;
+}
+
+.kin-shelf__filter:hover {
+  color: var(--kin-ink);
+  background: rgba(38, 37, 30, 0.04);
+}
+
+.kin-shelf__filter.is-active {
+  color: var(--kin-ink);
+  background: var(--kin-panel);
+  border: 1px solid var(--kin-line);
+}
+
+/* Evil Rabbit fanning covers */
+.kin-shelf__covers {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  min-height: 400px;
+  padding: 0 40px;
+}
+
+.kin-shelf__cover {
+  position: absolute;
+  width: 180px;
+  height: 240px;
+  border-radius: 4px;
+  background: var(--kin-cotton);
+  border: 1px solid var(--kin-line);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+  transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), 
+              box-shadow 350ms cubic-bezier(0.22, 1, 0.36, 1),
+              z-index 0ms;
+  transform-origin: bottom center;
+  overflow: hidden;
+}
+
+.kin-shelf__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kin-shelf__cover--draft {
+  background: linear-gradient(135deg, #FAFAF8 0%, #F5F4F0 100%);
+  border: 1px dashed var(--kin-line);
+}
+
+.kin-shelf__cover--draft::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid var(--kin-line);
+  border-radius: 2px;
+}
+
+.kin-shelf__cover.is-hovered {
+  transform: rotate(0deg) scale(1.08) translateY(-20px) !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+  z-index: 100 !important;
+}
+
+.kin-shelf__cover-meta {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 12px;
+  background: linear-gradient(to top, rgba(38, 37, 30, 0.9), transparent);
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+
+.kin-shelf__cover.is-hovered .kin-shelf__cover-meta {
+  opacity: 1;
+}
+
+.kin-shelf__cover-info {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.9);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+}
+
+/* ---- Envelopes & Seals ---- */
+.kin-envelopes {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--kin-cotton);
+  padding: 48px 24px;
+}
+
+.kin-envelopes__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 32px;
+  max-width: 900px;
+  width: 100%;
+}
+
+.kin-envelope {
+  position: relative;
+  aspect-ratio: 4/3;
+  background: linear-gradient(135deg, #FAF8F5 0%, #F5F2ED 100%);
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08), inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 300ms ease;
+  overflow: hidden;
+}
+
+.kin-envelope:hover {
+  transform: translateY(-8px) rotate(-0.5deg);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.12), inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+}
+
+/* Envelope flap */
+.kin-envelope::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 40%;
+  background: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.02) 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+/* Envelope diamond fold lines */
+.kin-envelope::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: 
+    linear-gradient(135deg, transparent 48%, rgba(0, 0, 0, 0.03) 50%, transparent 52%),
+    linear-gradient(-135deg, transparent 48%, rgba(0, 0, 0, 0.03) 50%, transparent 52%);
+  pointer-events: none;
+}
+
+.kin-envelope__addressee {
+  position: absolute;
+  left: 24px;
+  bottom: 32%;
+  font-family: var(--font-kicker);
+  font-size: 22px;
+  color: var(--kin-ink);
+}
+
+.kin-envelope__date {
+  position: absolute;
+  left: 24px;
+  bottom: calc(32% - 28px);
+  font-family: var(--font-kicker);
+  font-size: 16px;
+  color: var(--kin-ink-soft);
+}
+
+/* Stamps area */
+.kin-envelope__stamps {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.kin-envelope__stamp {
+  width: 48px;
+  height: 56px;
+  background: var(--kin-cotton);
+  border: 1px dashed var(--kin-line);
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+}
+
+/* Status stamps */
+.kin-envelope__status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  padding: 8px 16px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+.kin-envelope__status--draft {
+  color: var(--kin-ink-soft);
+  border-style: dashed;
+}
+
+.kin-envelope__status--with-kin {
+  color: var(--kin-ink);
+  background: rgba(38, 37, 30, 0.05);
+}
+
+.kin-envelope__status--sealed {
+  color: transparent;
+  border: none;
+  background: none;
+}
+
+.kin-envelope__status--published {
+  color: var(--kin-ink);
+  border-radius: 50%;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* Wax seal */
+.kin-envelope__seal {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 72px;
+  height: 72px;
+}
+
+.kin-envelope__seal img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.15));
+}
+
+/* Tear strip for new envelope */
+.kin-envelope--new {
+  position: relative;
+}
+
+.kin-envelope__tear {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent,
+    transparent 4px,
+    var(--kin-line) 4px,
+    var(--kin-line) 8px
+  );
+  cursor: grab;
+}
+
+.kin-envelope__tear-hint {
+  position: absolute;
+  top: -24px;
+  right: 0;
+  padding: 4px 8px;
+  background: var(--kin-panel);
+  border-radius: 4px;
+  font-family: var(--font-kicker);
+  font-size: 14px;
+  color: var(--kin-red-pencil);
+}
+
+/* ---- Editor with Kin margin notes ---- */
+.kin-editor-margin {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 280px;
+  padding-left: 24px;
+  pointer-events: none;
+}
+
+@media (min-width: 1200px) {
+  .kin-editor-margin {
+    display: block;
+  }
+}
+
+.kin-margin-note {
+  position: relative;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: rgba(226, 74, 29, 0.06);
+  border-left: 2px solid var(--kin-red-pencil);
+  border-radius: 0 4px 4px 0;
+  pointer-events: auto;
+  animation: kin-margin-in 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes kin-margin-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.kin-margin-note__text {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--kin-ink);
+  margin-bottom: 8px;
+}
+
+.kin-margin-note__sig {
+  font-family: var(--font-kicker);
+  font-size: 14px;
+  color: var(--kin-ink-soft);
+  margin-bottom: 12px;
+}
+
+.kin-margin-note__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.kin-margin-note__action {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 150ms ease;
+}
+
+.kin-margin-note__action--keep {
+  background: var(--kin-ink);
+  color: var(--kin-cotton);
+}
+
+.kin-margin-note__action--keep:hover {
+  background: var(--taste-ink-hover);
+}
+
+.kin-margin-note__action--dismiss {
+  color: var(--kin-ink-soft);
+  border: 1px solid var(--kin-line);
+}
+
+.kin-margin-note__action--dismiss:hover {
+  background: var(--kin-panel);
+}
+
+/* Kin ink-dot presence in margin */
+.kin-presence {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.kin-presence__dots {
+  display: flex;
+  gap: 4px;
+}
+
+.kin-presence__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--kin-ink);
+}
+
+.kin-presence__dot--working {
+  animation: kin-dot-pulse 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.kin-presence__dot:nth-child(2) { animation-delay: 0.2s; }
+.kin-presence__dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes kin-dot-pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+.kin-presence__status {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--kin-ink-soft);
+}
+
+/* ---- Read it back magazine spread ---- */
+.kin-spread {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  padding: 48px 24px;
+  background: var(--kin-cotton);
+  perspective: 2000px;
+}
+
+.kin-spread__book {
+  display: flex;
+  max-width: 1200px;
+  width: 100%;
+  transform-style: preserve-3d;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+}
+
+.kin-spread__page {
+  flex: 1;
+  min-height: 70vh;
+  background: var(--kin-cotton);
+  padding: 48px;
+  position: relative;
+}
+
+.kin-spread__page--left {
+  border-right: 1px solid var(--kin-line);
+  box-shadow: inset -20px 0 30px -20px rgba(0, 0, 0, 0.1);
+}
+
+.kin-spread__page--right {
+  box-shadow: inset 20px 0 30px -20px rgba(0, 0, 0, 0.1);
+}
+
+/* Book fold shadow */
+.kin-spread__fold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40px;
+  pointer-events: none;
+}
+
+.kin-spread__page--left .kin-spread__fold {
+  right: 0;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.08), transparent);
+}
+
+.kin-spread__page--right .kin-spread__fold {
+  left: 0;
+  background: linear-gradient(to right, rgba(0, 0, 0, 0.08), transparent);
+}
+
+/* Drop cap with gold K */
+.kin-spread__dropcap {
+  float: left;
+  width: 80px;
+  height: 80px;
+  margin: 0 16px 8px 0;
+}
+
+.kin-spread__dropcap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Pull quote */
+.kin-spread__quote {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  line-height: 1.3;
+  font-style: italic;
+  color: var(--kin-ink);
+  border-left: 3px solid var(--kin-red-pencil);
+  padding-left: 24px;
+  margin: 32px 0;
+}
+
+/* Engraving/illustration */
+.kin-spread__engraving {
+  max-width: 100%;
+  margin: 24px 0;
+  border-radius: 4px;
+}
+
+/* Page number */
+.kin-spread__pagenum {
+  position: absolute;
+  bottom: 24px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--kin-ink-soft);
+}
+
+.kin-spread__page--left .kin-spread__pagenum {
+  left: 48px;
+}
+
+.kin-spread__page--right .kin-spread__pagenum {
+  right: 48px;
+}
+
+/* ---- Blank page with Kin prompts ---- */
+.kin-blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  text-align: center;
+  padding: 48px;
+}
+
+.kin-blank__mark {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 24px;
+}
+
+.kin-blank__mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.kin-blank__text {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--kin-ink);
+  max-width: 400px;
+  margin-bottom: 24px;
+}
+
+.kin-blank__text em {
+  font-style: italic;
+}
+
+.kin-blank__prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 320px;
+}
+
+.kin-blank__prompt {
+  padding: 12px 20px;
+  border: 1px solid var(--kin-line);
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--kin-ink);
+  text-align: left;
+  transition: all 150ms ease;
+  cursor: pointer;
+}
+
+.kin-blank__prompt:hover {
+  background: var(--kin-panel);
+  border-color: var(--kin-ink-soft);
+}
+
+/* ---- Press language labels ---- */
+.kin-label-start-page { }
+.kin-label-put-away { }
+.kin-label-seal-thursday { }
+.kin-label-send-press { }

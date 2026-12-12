@@ -5,14 +5,15 @@ import { useRouter, usePathname } from 'next/navigation';
 import { slideNavigate } from '@/components/PageSlide';
 import Link from 'next/link';
 import { 
-  ChevronRight, Sparkles, Paperclip, Clock, Trash2, Calendar, Hash
+  ChevronRight, Sparkles, Paperclip, Clock, Trash2, Calendar, Hash, BookOpen
 } from 'lucide-react';
-import { motion, useSpring } from 'framer-motion';
+import { motion, useSpring, AnimatePresence } from 'framer-motion';
 import { Editor } from './Editor';
 import { EllisSidebar, type EllisResult } from './EllisSidebar';
 import { MaterialsPanel } from './MaterialsPanel';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SubtleNumber } from '@/components/ui/SubtleNumber';
+import { ReadItBack } from './ReadItBack';
 import {
   getConfig,
   updateDraft,
@@ -355,6 +356,7 @@ export function EditorView({ article }: EditorViewProps) {
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [showSpread, setShowSpread] = useState(false);
   
   const handleDeleteArticle = async () => {
     const config = getConfig();
@@ -391,23 +393,49 @@ export function EditorView({ article }: EditorViewProps) {
     materials: <MaterialsPanel articleId={article.id} materials={materials} onMaterialsChange={setMaterials} />,
   };
 
+  if (showSpread) {
+    return (
+      <AnimatePresence>
+        <ReadItBack 
+          title={title} 
+          content={content} 
+          onClose={() => setShowSpread(false)} 
+        />
+      </AnimatePresence>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row" style={{ background: 'var(--bg-canvas)' }}>
+    <div className="min-h-screen flex flex-col lg:flex-row" style={{ background: 'var(--kin-cotton)' }}>
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="kin-editor-head sticky top-0 z-30 px-4 py-3" style={{ background: 'var(--bg-canvas)' }}>
+        <header className="kin-editor-head sticky top-0 z-30 px-4 py-3" style={{ background: 'var(--kin-cotton)' }}>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                Drafts
+              <Link href="/" className="hover:underline flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>
+                Desk
               </Link>
-              <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--text-tertiary)' }} />
-              <span className="truncate" style={{ color: 'var(--text-primary)' }}>
+              <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }} />
+              <span className="truncate" style={{ color: 'var(--kin-ink)' }}>
                 {title || 'Untitled'}
               </span>
             </div>
-            {isSaving && (
-              <span className="text-xs flex-shrink-0" style={{ color: 'var(--text-tertiary)' }}>Saving…</span>
-            )}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowSpread(true)}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs transition-colors"
+                style={{ 
+                  color: 'var(--kin-ink-soft)', 
+                  border: '1px solid var(--kin-line)',
+                }}
+                title="Read it back"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                Read it back
+              </button>
+              {isSaving && (
+                <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
+              )}
+            </div>
           </div>
         </header>
 
@@ -520,7 +548,7 @@ export function EditorView({ article }: EditorViewProps) {
           onClick={() => { setRightPanel('ellis'); setShowMobilePanel(true); }}
         >
           <Sparkles className="w-4 h-4" />
-          Ask Ellis
+          Ask Kin
         </button>
       </div>
 
