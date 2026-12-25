@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ChevronRight, Save, RotateCcw, BookOpen, Key, LogOut, Eye, EyeOff, Github, Sparkles } from 'lucide-react';
+import { ChevronRight, Save, RotateCcw, BookOpen, LogOut, Eye, EyeOff, Github, Zap } from 'lucide-react';
 import { 
   getConfig, 
   setConfig, 
@@ -92,15 +92,15 @@ export default function SettingsPage() {
   const handleSaveVoice = useCallback(() => {
     saveSettings({ ellisVoiceGuide: voiceGuide });
     setVoiceChanged(false);
-    setMessage({ type: 'success', text: 'Ellis voice guide saved.' });
+    setMessage({ type: 'success', text: 'Kin voice guide saved.' });
   }, [voiceGuide]);
 
   const handleResetVoice = () => {
-    if (confirm('Reset Ellis voice guide to default?')) {
+    if (confirm('Reset Kin voice guide to default?')) {
       setVoiceGuide(DEFAULT_VOICE_GUIDE);
       saveSettings({ ellisVoiceGuide: DEFAULT_VOICE_GUIDE });
       setVoiceChanged(false);
-      setMessage({ type: 'success', text: 'Voice guide reset to default.' });
+      setMessage({ type: 'success', text: 'Voice guide reset.' });
     }
   };
 
@@ -140,7 +140,7 @@ export default function SettingsPage() {
       <main className="max-w-2xl mx-auto px-4 py-8">
         <h1 className="kin-display mb-2">Settings</h1>
         <p className="mb-8" style={{ color: 'var(--text-secondary)' }}>
-          Configure your connections and how Ellis works for you.
+          Configure your connections and how Kin works.
         </p>
 
         {message && (
@@ -238,26 +238,28 @@ export default function SettingsPage() {
                   className="w-10 h-10 flex items-center justify-center"
                   style={{ background: 'var(--bg-canvas)', border: '1px solid var(--taste-line)', borderRadius: 'var(--taste-radius)' }}
                 >
-                  <Sparkles className="w-5 h-5" style={{ color: 'var(--text-secondary)' }} />
+                  <Zap className="w-5 h-5" style={{ color: 'var(--text-secondary)' }} />
                 </div>
                 <div className="flex-1">
                   <h2 className="font-medium" style={{ color: 'var(--text-primary)' }}>
                     OpenAI API Key
                   </h2>
                   <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                    Powers Ellis, your AI writing partner
+                    Optional. For instant replies from Kin.
                   </p>
                 </div>
               </div>
             </div>
             
             <div className="p-4">
+              <label htmlFor="settings-openai" className="sr-only">OpenAI API Key</label>
               <div className="relative">
                 <input
+                  id="settings-openai"
                   type={showOpenaiKey ? 'text' : 'password'}
                   value={openaiKey}
                   onChange={(e) => setOpenaiKey(e.target.value)}
-                  placeholder="sk-xxxxxxxxxxxx (optional)"
+                  placeholder="sk-xxxxxxxxxxxx"
                   className="kin-input w-full"
                   style={{ paddingRight: '44px' }}
                 />
@@ -271,7 +273,7 @@ export default function SettingsPage() {
                 </button>
               </div>
               <p className="mt-2 text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                {openaiKey ? 'Ellis is enabled.' : 'Add a key to enable Ellis.'}
+                {openaiKey ? 'Kin replies instantly from your browser.' : 'Without a key, Kin replies through GitHub.'}
               </p>
               
               {keysChanged && openaiKey !== (config.openaiKey || '') && (
@@ -302,10 +304,10 @@ export default function SettingsPage() {
                   </div>
                   <div>
                     <h2 className="font-medium" style={{ color: 'var(--text-primary)' }}>
-                      Ellis voice guide
+                      Kin voice guide
                     </h2>
                     <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                      This shapes how Ellis responds during brainstorming
+                      Shapes how Kin responds
                     </p>
                   </div>
                 </div>
@@ -321,11 +323,13 @@ export default function SettingsPage() {
             </div>
             
             <div className="p-4">
+              <label htmlFor="settings-voice" className="sr-only">Kin voice guide</label>
               <textarea
+                id="settings-voice"
                 value={voiceGuide}
                 onChange={(e) => setVoiceGuide(e.target.value)}
                 rows={8}
-                placeholder="Describe how Ellis should behave..."
+                placeholder="Describe how Kin should respond..."
                 className="kin-input w-full resize-none"
                 style={{
                   background: 'var(--bg-canvas)',
@@ -343,7 +347,7 @@ export default function SettingsPage() {
                     className="kin-btn"
                   >
                     <Save className="w-4 h-4" />
-                    Save Voice Guide
+                    Save
                   </button>
                 </div>
               )}
@@ -366,13 +370,9 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="mt-8 space-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          <p>Kin is a quiet space for thinking and writing — in good company.</p>
-          <p>Ellis is your AI writing partner, here to help you discover what you think.</p>
-          <p style={{ color: 'var(--text-tertiary)' }}>
-            Your tokens are stored locally in this browser and never sent to any server.
-          </p>
-        </div>
+        <p className="mt-8 text-sm" style={{ color: 'var(--text-tertiary)' }}>
+          Your keys are stored in this browser and never sent to any server.
+        </p>
       </main>
     </div>
   );

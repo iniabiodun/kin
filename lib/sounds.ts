@@ -82,14 +82,14 @@ function safePlay(sound: SoundName, options?: PlayOptions): void {
 // ---------------------------------------------------------------------------
 
 /**
- * Chat / editor cues (Ellis conversation)
+ * Chat / editor cues (Kin conversation)
  */
 export const cues = {
-  /** User sends a message to Ellis */
+  /** User sends a message to Kin */
   send: () => safePlay('tap', { emphasis: 'subtle', volume: 0.6 }),
-  /** Ellis reply finished streaming */
+  /** Kin reply finished streaming */
   reply: () => safePlay('ready', { emphasis: 'subtle', volume: 0.5 }),
-  /** Ellis unavailable or error */
+  /** Kin unavailable or error */
   unavailable: () => safePlay('error', { emphasis: 'subtle', volume: 0.5 }),
 };
 

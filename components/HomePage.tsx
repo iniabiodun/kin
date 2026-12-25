@@ -315,7 +315,7 @@ function EmptyState({ onCreateNew, isCreating, hasSearch }: { onCreateNew: () =>
       <p className="mb-6 max-w-xs" style={{ color: 'var(--text-secondary)' }}>
         {hasSearch 
           ? 'Try a different search term.' 
-          : 'Start a draft, or ask Ellis to help you find the idea first.'}
+          : 'Start a draft, or ask Kin to help you find the idea first.'}
       </p>
       {!hasSearch && (
         <button onClick={onCreateNew} disabled={isCreating} className="kin-btn">
