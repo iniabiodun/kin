@@ -16,7 +16,9 @@ export type EllisTab = 'ellis' | 'notes' | 'materials';
 export type EllisResult =
   | { status: 'done'; message: BrainstormMessage }
   | { status: 'cut'; partial: string }
-  | { status: 'unavailable' };
+  | { status: 'unavailable'; reason?: string; isKeyError?: boolean }
+  | { status: 'waiting' }
+  | { status: 'timeout' };
 
 const CUT_NOTE = 'Kin was cut off here. This reply was not saved. — K.';
 
@@ -30,8 +32,15 @@ const STARTERS = [
   'What is missing?',
 ];
 
-const OFFLINE_REPLY =
-  "I can't answer right now, so nothing was saved from me. Your message is kept. Try again in a minute. — K.";
+function formatErrorReply(reason: string, isKeyError?: boolean): string {
+  if (isKeyError) {
+    return `${reason} Your message is saved. — K.`;
+  }
+  return `${reason} Your message is saved. — K.`;
+}
+
+const WAITING_FOR_KIN = 'Waiting for Kin…';
+const TIMEOUT_REPLY = 'Your message is saved. Kin will reply when ready—refresh to check. — K.';
 
 export type SendMessageOptions = {
   quotedText?: string;
@@ -141,12 +150,22 @@ export function EllisSidebar({
         sentTimer.current = window.setTimeout(() => setOrbState('idle'), 900);
         return toThread(result.message);
       }
+      if (result.status === 'waiting') {
+        // The UI shows "Waiting for Kin…" while polling; no final message yet
+        return { id: `waiting-${Date.now()}`, author: KIN, createdAt: Date.now(), text: WAITING_FOR_KIN };
+      }
+      if (result.status === 'timeout') {
+        setOrbState('idle');
+        return { id: `timeout-${Date.now()}`, author: KIN, createdAt: Date.now(), text: TIMEOUT_REPLY };
+      }
       cues.unavailable();
       setOrbState('idle');
       if (result.status === 'cut') {
         return { id: `cut-${Date.now()}`, author: KIN, createdAt: Date.now(), text: result.partial, note: CUT_NOTE };
       }
-      return { id: `offline-${Date.now()}`, author: KIN, createdAt: Date.now(), text: OFFLINE_REPLY };
+      // Show actual error reason
+      const errorText = formatErrorReply(result.reason || 'Something went wrong.', result.isKeyError);
+      return { id: `error-${Date.now()}`, author: KIN, createdAt: Date.now(), text: errorText };
     },
     [onSendMessage],
   );
@@ -286,7 +305,7 @@ export function EllisSidebar({
                   <EllisOrb size={32} />
                 </span>
                 <p className="kin-ellis__empty-title">Think it through with Kin</p>
-                <p className="kin-ellis__empty-text">Kin reads this draft and asks good questions. Start with one of these, or write your own below.</p>
+                <p className="kin-ellis__empty-text">Kin reads this draft and asks good questions. Start with one of these, or ask your own.</p>
                 <div className="kin-ellis__starters">
                   {STARTERS.map(s => (
                     <button key={s} type="button" className="kin-chip" onClick={() => sendStarter(s)}>

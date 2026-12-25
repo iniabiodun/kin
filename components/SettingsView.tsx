@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Save, RotateCcw, BookOpen, Volume2, VolumeX } from 'lucide-react';
 import { isSoundsEnabled, setSoundsEnabled, settingsCues } from '@/lib/sounds';
 
-const DEFAULT_VOICE_GUIDE = `You are Ellis, a thoughtful writing partner. Your role is to help Ini discover and develop her ideas through conversation. Ask questions that illuminate, offer perspectives that expand, and suggest angles she might not have considered. You are curious, supportive, and genuinely interested in helping her find what she thinks. Keep responses conversational and focused. When she's stuck, ask questions rather than providing answers. When she has a direction, help her explore it more deeply.`;
+const DEFAULT_VOICE_GUIDE = `You are Kin, a thoughtful writing companion. Your role is to help Ini discover and develop her ideas through conversation. Ask questions that illuminate, offer perspectives that expand, and suggest angles she might not have considered. You are curious, supportive, and genuinely interested in helping her find what she thinks. Keep responses conversational, warm, and focused. When she's stuck, ask questions rather than providing answers. When she has a direction, help her explore it more deeply. Write plainly—no AI-isms, no business speak, no "certainly" or "absolutely" or "great question."`;
 
 interface SettingsViewProps {
   initialVoiceGuide: string;
@@ -57,7 +57,7 @@ export function SettingsView({ initialVoiceGuide }: SettingsViewProps) {
   }, [voiceGuide, initialVoiceGuide, save]);
 
   const handleReset = () => {
-    if (confirm('Reset Ellis voice guide to default?')) {
+    if (confirm('Reset Kin voice guide to default?')) {
       setVoiceGuide(DEFAULT_VOICE_GUIDE);
     }
   };
@@ -120,10 +120,10 @@ export function SettingsView({ initialVoiceGuide }: SettingsViewProps) {
                 </div>
                 <div>
                   <h2 className="font-medium" style={{ color: 'var(--text-primary)' }}>
-                    Ellis voice guide
+                    Kin voice guide
                   </h2>
                   <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                    This shapes how Ellis responds during brainstorming
+                    Shapes how Kin responds
                   </p>
                 </div>
               </div>
@@ -143,7 +143,7 @@ export function SettingsView({ initialVoiceGuide }: SettingsViewProps) {
               value={voiceGuide}
               onChange={(e) => setVoiceGuide(e.target.value)}
               rows={8}
-              placeholder="Describe how Ellis should behave..."
+              placeholder="Describe how Kin should respond..."
               className="kin-input w-full resize-none"
               style={{
                 background: 'var(--bg-canvas)',
@@ -203,11 +203,9 @@ export function SettingsView({ initialVoiceGuide }: SettingsViewProps) {
         </div>
 
         {/* Footer info */}
-        <div className="mt-8 space-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          <p>Kin is a quiet space for thinking and writing — in good company.</p>
-          <p>Ellis is your AI writing partner, here to help you discover what you think.</p>
-          <p style={{ color: 'var(--text-tertiary)' }}>Target article length: 800–1,100 words</p>
-        </div>
+        <p className="mt-8 text-sm" style={{ color: 'var(--text-tertiary)' }}>
+          Target article length: 800–1,100 words
+        </p>
       </main>
     </div>
   );

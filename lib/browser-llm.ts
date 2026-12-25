@@ -1,24 +1,24 @@
 /**
- * Browser-based LLM Streaming for Ellis
+ * Browser-based LLM Streaming for Kin
  * 
- * Streams Ellis replies word-by-word directly from the browser to OpenAI's API
+ * Streams Kin replies word-by-word directly from the browser to OpenAI's API
  * using the user's OpenAI API key stored in localStorage.
  */
 
 import { getConfig, getSettings, DEFAULT_VOICE_GUIDE, type BrainstormMessage } from './github-store';
 import { cues } from './sounds';
 
-export class EllisUnavailableError extends Error {
+export class KinUnavailableError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'EllisUnavailableError';
+    this.name = 'KinUnavailableError';
   }
 }
 
-export class EllisStreamCutError extends Error {
+export class KinStreamCutError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'EllisStreamCutError';
+    this.name = 'KinStreamCutError';
   }
 }
 
@@ -39,13 +39,13 @@ function countWords(text: string): number {
     .length;
 }
 
-function getEllisVoiceGuide(): string {
+function getKinVoiceGuide(): string {
   const settings = getSettings();
   return settings.ellisVoiceGuide || DEFAULT_VOICE_GUIDE;
 }
 
 function buildSystemPrompt(context: BrainstormContext): string {
-  const voiceGuide = getEllisVoiceGuide();
+  const voiceGuide = getKinVoiceGuide();
   const passage = context.selectedPassage?.trim();
   
   return `${voiceGuide}
@@ -84,26 +84,27 @@ function redact(message: string): string {
     .replace(/\bsk-[A-Za-z0-9_-]+/g, '[redacted]');
 }
 
-export type EllisResult =
+export type KinStreamResult =
   | { status: 'done'; content: string }
   | { status: 'cut'; partial: string }
-  | { status: 'unavailable'; reason?: string };
+  | { status: 'unavailable'; reason: string; isKeyError?: boolean };
 
 /**
- * Streams Ellis's reply as text deltas directly from the browser.
+ * Streams Kin's reply as text deltas directly from the browser.
  * Returns when the stream completes with the final result.
  */
-export async function streamEllis(
+export async function streamKin(
   userMessage: string,
   context: BrainstormContext,
   onDelta: (text: string) => void
-): Promise<EllisResult> {
+): Promise<KinStreamResult> {
   const config = getConfig();
   
   if (!config?.openaiKey) {
     return { 
       status: 'unavailable', 
-      reason: 'No OpenAI API key configured. Add one in Settings to enable Ellis.' 
+      reason: 'No OpenAI API key configured.',
+      isKeyError: true,
     };
   }
 
@@ -119,9 +120,9 @@ export async function streamEllis(
         'Authorization': `Bearer ${config.openaiKey}`,
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
+        model: 'gpt-4o',
         messages,
-        max_tokens: 500,
+        max_tokens: 800,
         temperature: 0.7,
         stream: true,
       }),
@@ -130,23 +131,26 @@ export async function streamEllis(
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
       const message = error.error?.message || `HTTP ${response.status}`;
-      console.error('Ellis API error:', redact(message));
+      console.error('Kin API error:', redact(message));
       
       if (response.status === 401) {
-        return { status: 'unavailable', reason: 'Invalid API key. Check your OpenAI key in Settings.' };
+        return { status: 'unavailable', reason: 'Invalid API key. Check your key in Settings.', isKeyError: true };
       }
       if (response.status === 429) {
-        return { status: 'unavailable', reason: 'Rate limited. Please wait a moment and try again.' };
+        return { status: 'unavailable', reason: 'Rate limited. Wait a moment and try again.' };
       }
-      if (response.status === 402 || message.includes('quota')) {
-        return { status: 'unavailable', reason: 'API quota exceeded. Check your OpenAI account.' };
+      if (response.status === 402 || message.includes('quota') || message.includes('billing')) {
+        return { status: 'unavailable', reason: 'API quota exceeded. Check your OpenAI billing.', isKeyError: true };
+      }
+      if (response.status === 503 || response.status === 500) {
+        return { status: 'unavailable', reason: 'OpenAI is having issues. Try again in a moment.' };
       }
       
-      return { status: 'unavailable', reason: 'Ellis is temporarily unavailable. Try again in a moment.' };
+      return { status: 'unavailable', reason: 'Could not reach OpenAI. Try again in a moment.' };
     }
 
     if (!response.body) {
-      return { status: 'unavailable', reason: 'No response body' };
+      return { status: 'unavailable', reason: 'No response from OpenAI.' };
     }
 
     const reader = response.body.getReader();
@@ -193,24 +197,32 @@ export async function streamEllis(
     }
 
     if (!accumulated.trim()) {
-      return { status: 'unavailable', reason: 'Ellis had nothing to say. Try rephrasing your question.' };
+      return { status: 'unavailable', reason: 'Kin had nothing to say. Try rephrasing.' };
     }
 
     return { status: 'done', content: accumulated };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error('Ellis stream error:', redact(message));
+    console.error('Kin stream error:', redact(message));
     
     if (accumulated) {
       return { status: 'cut', partial: accumulated };
     }
     
-    if (message.includes('NetworkError') || message.includes('fetch')) {
-      return { status: 'unavailable', reason: 'Network error. Check your connection and try again.' };
+    if (message.includes('NetworkError') || message.includes('fetch') || message.includes('Failed to fetch')) {
+      return { status: 'unavailable', reason: 'Network error. Check your connection.' };
     }
     
-    return { status: 'unavailable', reason: 'Ellis is temporarily unavailable. Try again in a moment.' };
+    return { status: 'unavailable', reason: 'Could not reach OpenAI. Try again in a moment.' };
   }
 }
 
+// Keep the old name as an alias for backward compatibility
+export const streamEllis = streamKin;
+export type EllisResult = KinStreamResult;
+
 export { cues, countWords };
+
+// Legacy exports for backward compatibility
+export { KinUnavailableError as EllisUnavailableError };
+export { KinStreamCutError as EllisStreamCutError };

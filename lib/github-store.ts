@@ -772,7 +772,99 @@ export interface Settings {
 
 const SETTINGS_KEY = 'kin-settings';
 
-const DEFAULT_VOICE_GUIDE = `You are Ellis, a thoughtful writing partner. Your role is to help Ini discover and develop her ideas through conversation. Ask questions that illuminate, offer perspectives that expand, and suggest angles she might not have considered. You are curious, supportive, and genuinely interested in helping her find what she thinks. Keep responses conversational and focused. When she's stuck, ask questions rather than providing answers. When she has a direction, help her explore it more deeply.`;
+const DEFAULT_VOICE_GUIDE = `You are Kin, a thoughtful writing companion. Your role is to help Ini discover and develop her ideas through conversation. Ask questions that illuminate, offer perspectives that expand, and suggest angles she might not have considered. You are curious, supportive, and genuinely interested in helping her find what she thinks. Keep responses conversational, warm, and focused. When she's stuck, ask questions rather than providing answers. When she has a direction, help her explore it more deeply. Write plainly—no AI-isms, no business speak, no "certainly" or "absolutely" or "great question."`;
+
+/**
+ * Poll for a new assistant message in the Ellis data for a draft.
+ * Returns the new message if found, or null if no new message appears within timeout.
+ */
+export async function pollForBotReply(
+  config: KinConfig,
+  draftId: string,
+  afterMessageId: string,
+  options?: { pollIntervalMs?: number; timeoutMs?: number; onStatus?: (status: 'polling' | 'found' | 'timeout') => void }
+): Promise<BrainstormMessage | null> {
+  const pollInterval = options?.pollIntervalMs ?? 4500;
+  const timeout = options?.timeoutMs ?? 180000; // 3 minutes
+  const start = Date.now();
+  
+  options?.onStatus?.('polling');
+  
+  while (Date.now() - start < timeout) {
+    await new Promise(r => setTimeout(r, pollInterval));
+    
+    // Fetch fresh data with cache-busting
+    const data = await getEllisDataFresh(config, draftId);
+    
+    // Find a message from assistant or ellis-bot that came after our user message
+    const afterIndex = data.messages.findIndex(m => m.id === afterMessageId);
+    if (afterIndex === -1) continue;
+    
+    const newMessage = data.messages.slice(afterIndex + 1).find(
+      m => m.role === 'assistant' || m.role === 'ellis-bot'
+    );
+    
+    if (newMessage) {
+      options?.onStatus?.('found');
+      return newMessage;
+    }
+  }
+  
+  options?.onStatus?.('timeout');
+  return null;
+}
+
+/**
+ * Fetch Ellis data fresh from GitHub with cache-busting.
+ * Unlike getEllisData, this always fetches from the network.
+ */
+async function getEllisDataFresh(config: KinConfig, draftId: string): Promise<EllisData> {
+  const path = `.kin/${draftId}/data.json`;
+  
+  try {
+    const response = await githubFetch(config, path);
+    
+    if (response.status === 404) {
+      return { messages: [], suggestions: [], materials: [] };
+    }
+    
+    if (!response.ok) {
+      return { messages: [], suggestions: [], materials: [] };
+    }
+    
+    const fileData = await response.json();
+    updateSha(path, fileData.sha);
+    const content = decodeBase64Content(fileData.content);
+    const data = JSON.parse(content);
+    
+    return {
+      messages: (data.messages || []).map((m: BrainstormMessage) => ({
+        ...m,
+        createdAt: new Date(m.createdAt),
+      })),
+      suggestions: (data.suggestions || []).map((s: Suggestion) => ({
+        ...s,
+        createdAt: new Date(s.createdAt),
+      })),
+      materials: (data.materials || []).map((m: Material) => ({
+        ...m,
+        createdAt: new Date(m.createdAt),
+        updatedAt: new Date(m.updatedAt),
+      })),
+    };
+  } catch (error) {
+    console.error('Failed to fetch fresh Ellis data:', error);
+    return { messages: [], suggestions: [], materials: [] };
+  }
+}
+
+/**
+ * Check if an OpenAI key is configured.
+ */
+export function hasOpenAiKey(): boolean {
+  const config = getConfig();
+  return Boolean(config?.openaiKey?.trim());
+}
 
 export function getSettings(): Settings {
   if (typeof window === 'undefined') {

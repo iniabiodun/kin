@@ -184,7 +184,7 @@ export default function LoginPage() {
               </button>
             </div>
             <p className="mt-1.5 text-xs" style={{ color: 'var(--text-tertiary)' }}>
-              Powers Ellis, your AI writing partner. Leave blank to skip for now.
+              Optional. For instant replies from Kin.
             </p>
           </div>
 

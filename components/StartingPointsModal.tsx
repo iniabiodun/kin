@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { FileText, ClipboardPaste, Mic, Sparkles } from 'lucide-react';
+import { FileText, ClipboardPaste, Mic, MessageCircle } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog-clean';
 import { Button } from '@/components/ui/button-clean';
 import { TextArea } from '@/components/ui/text-area-clean';
@@ -35,9 +35,9 @@ const startingPoints = [
   },
   {
     id: 'workshop',
-    title: 'Workshop with Ellis',
+    title: 'Workshop with Kin',
     description: 'Discuss your idea first',
-    icon: Sparkles,
+    icon: MessageCircle,
   },
 ];
 

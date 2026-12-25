@@ -5,7 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { slideNavigate } from '@/components/PageSlide';
 import Link from 'next/link';
 import { 
-  ChevronRight, Sparkles, Paperclip, Trash2, BookOpen
+  ChevronRight, Paperclip, Trash2, BookOpen, MessageCircle
 } from 'lucide-react';
 import { motion, useSpring, AnimatePresence } from 'framer-motion';
 import { Editor, type SelectionInfo } from './Editor';
@@ -22,12 +22,14 @@ import {
   deleteDraft,
   addBrainstormMessage,
   updateSuggestionStatus,
+  hasOpenAiKey,
+  pollForBotReply,
   type Draft,
   type BrainstormMessage,
   type Suggestion,
   type Material,
 } from '@/lib/github-store';
-import { streamEllis, cues } from '@/lib/browser-llm';
+import { streamKin, cues } from '@/lib/browser-llm';
 import { askKinCues } from '@/lib/sounds';
 import { useStructureVariant } from '@/hooks/useStructureVariant';
 
@@ -275,6 +277,18 @@ export function EditorView({ article }: EditorViewProps) {
     saveArticle({ status: newStatus as Draft['status'] });
   }, [saveArticle]);
 
+  // Ref to track active polling so we can cancel on unmount or draft switch
+  const pollingRef = useRef<{ cancelled: boolean } | null>(null);
+  
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (pollingRef.current) {
+        pollingRef.current.cancelled = true;
+      }
+    };
+  }, []);
+
   const handleEllisMessage = useCallback(async (
     message: string,
     onDelta: (text: string) => void,
@@ -282,11 +296,12 @@ export function EditorView({ article }: EditorViewProps) {
   ): Promise<EllisResult> => {
     const config = getConfig();
     if (!config) {
-      return { status: 'unavailable' };
+      return { status: 'unavailable', reason: 'Not connected to GitHub.' };
     }
 
     const quotedText = options?.quotedText?.trim() || undefined;
 
+    // Always save the user message to GitHub first
     const userMessage = await addBrainstormMessage(config, article.id, {
       articleId: article.id,
       role: 'user',
@@ -297,38 +312,88 @@ export function EditorView({ article }: EditorViewProps) {
 
     cues.send();
 
-    const result = await streamEllis(
-      message,
+    // Check if OpenAI key is configured
+    if (hasOpenAiKey()) {
+      // Instant browser OpenAI mode
+      const result = await streamKin(
+        message,
+        {
+          articleTitle: title,
+          articleContent: content,
+          selectedPassage: quotedText,
+          previousMessages: messages.slice(-10).map(m => ({
+            role: (m.role === 'assistant' || m.role === 'ellis-bot' ? 'assistant' : 'user') as 'user' | 'assistant',
+            content: m.content,
+          })),
+        },
+        onDelta
+      );
+
+      if (result.status === 'done') {
+        const assistantMessage = await addBrainstormMessage(config, article.id, {
+          articleId: article.id,
+          role: 'assistant',
+          content: result.content,
+        });
+        setMessages(prev => [...prev, assistantMessage]);
+        cues.reply();
+        return { status: 'done', message: assistantMessage };
+      }
+
+      if (result.status === 'cut') {
+        cues.unavailable();
+        return { status: 'cut', partial: result.partial };
+      }
+
+      cues.unavailable();
+      return { status: 'unavailable', reason: result.reason, isKeyError: result.isKeyError };
+    }
+
+    // No OpenAI key: poll for GitHub bot reply
+    // Cancel any previous polling
+    if (pollingRef.current) {
+      pollingRef.current.cancelled = true;
+    }
+    const polling = { cancelled: false };
+    pollingRef.current = polling;
+
+    // Start polling for bot reply
+    const botReply = await pollForBotReply(
+      config,
+      article.id,
+      userMessage.id,
       {
-        articleTitle: title,
-        articleContent: content,
-        selectedPassage: quotedText,
-        previousMessages: messages.slice(-10).map(m => ({
-          role: (m.role === 'assistant' || m.role === 'ellis-bot' ? 'assistant' : 'user') as 'user' | 'assistant',
-          content: m.content,
-        })),
-      },
-      onDelta
+        pollIntervalMs: 4500,
+        timeoutMs: 180000, // 3 minutes
+        onStatus: (status) => {
+          if (polling.cancelled) return;
+          if (status === 'found') {
+            cues.reply();
+          }
+        },
+      }
     );
 
-    if (result.status === 'done') {
-      const assistantMessage = await addBrainstormMessage(config, article.id, {
-        articleId: article.id,
-        role: 'assistant',
-        content: result.content,
+    if (polling.cancelled) {
+      return { status: 'unavailable', reason: 'Cancelled.' };
+    }
+
+    pollingRef.current = null;
+
+    if (botReply) {
+      // Bot replied! Update messages
+      setMessages(prev => {
+        // Check if this message is already in the list
+        if (prev.some(m => m.id === botReply.id)) {
+          return prev;
+        }
+        return [...prev, botReply];
       });
-      setMessages(prev => [...prev, assistantMessage]);
-      cues.reply();
-      return { status: 'done', message: assistantMessage };
+      return { status: 'done', message: botReply };
     }
 
-    if (result.status === 'cut') {
-      cues.unavailable();
-      return { status: 'cut', partial: result.partial };
-    }
-
-    cues.unavailable();
-    return { status: 'unavailable' };
+    // Timeout: no reply within polling window
+    return { status: 'timeout' };
   }, [article.id, title, content, messages]);
 
   const openKinSidebar = useCallback(() => {
@@ -650,7 +715,7 @@ export function EditorView({ article }: EditorViewProps) {
           className="kin-dock__ask"
           onClick={() => { setRightPanel('ellis'); setShowMobilePanel(true); }}
         >
-          <Sparkles className="w-4 h-4" />
+          <MessageCircle className="w-4 h-4" />
           Ask Kin
         </button>
       </div>
@@ -680,7 +745,7 @@ export function EditorView({ article }: EditorViewProps) {
         onConfirm={handleDeleteArticle}
         onCancel={() => setConfirmDelete(false)}
       >
-        "{title || 'Untitled'}" and your conversation with Ellis will be removed. This can't be undone.
+        "{title || 'Untitled'}" and your conversation with Kin will be removed. This can't be undone.
       </ConfirmDialog>
 
       <VariantSwitcher value={structure} onChange={setStructure} />
