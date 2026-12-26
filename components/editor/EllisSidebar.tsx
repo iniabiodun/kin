@@ -112,6 +112,10 @@ export function EllisSidebar({
   const threadRef = useRef<HTMLDivElement>(null);
   const thread = useRef<CommentThreadHandle>(null);
   const [cardBox, setCardBox] = useState<{ top: number; height: number } | null>(null);
+  
+  const prevMessagesLength = useRef(messages.length);
+  const hasScrolledInitially = useRef(false);
+  const userScrolledUp = useRef(false);
 
   const [applied, setApplied] = useState<{ id: string; label: string }[]>([]);
   const markApplied = (id: string, label: string, original: string, finalText: string) => {
@@ -131,6 +135,7 @@ export function EllisSidebar({
       setStarted(true);
       setCount(c => c + 1);
       setOrbState('thinking');
+      userScrolledUp.current = false;
       cues.send();
       let firstWords = true;
       const result = await onSendMessage(
@@ -183,6 +188,63 @@ export function EllisSidebar({
     ro.observe(root);
     return () => ro.disconnect();
   }, [tab]);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    const scrollEl = threadRef.current?.querySelector<HTMLElement>('.ui-ct__scroll');
+    if (scrollEl) {
+      scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior });
+    }
+  }, []);
+
+  const isNearBottom = useCallback(() => {
+    const scrollEl = threadRef.current?.querySelector<HTMLElement>('.ui-ct__scroll');
+    if (!scrollEl) return true;
+    return scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 100;
+  }, []);
+
+  useEffect(() => {
+    const scrollEl = threadRef.current?.querySelector<HTMLElement>('.ui-ct__scroll');
+    if (!scrollEl) return;
+    
+    const handleScroll = () => {
+      userScrolledUp.current = !isNearBottom();
+    };
+    
+    scrollEl.addEventListener('scroll', handleScroll, { passive: true });
+    return () => scrollEl.removeEventListener('scroll', handleScroll);
+  }, [isNearBottom]);
+
+  useEffect(() => {
+    if (tab !== 'ellis') return;
+    
+    if (!hasScrolledInitially.current) {
+      const t = window.setTimeout(() => {
+        scrollToBottom('instant');
+        hasScrolledInitially.current = true;
+      }, 50);
+      return () => window.clearTimeout(t);
+    }
+    
+    userScrolledUp.current = false;
+    scrollToBottom('smooth');
+  }, [tab, scrollToBottom]);
+
+  useEffect(() => {
+    if (tab !== 'ellis') return;
+    
+    const newLength = messages.length;
+    const prevLength = prevMessagesLength.current;
+    
+    if (newLength > prevLength) {
+      if (!userScrolledUp.current) {
+        const t = window.setTimeout(() => scrollToBottom('smooth'), 100);
+        prevMessagesLength.current = newLength;
+        return () => window.clearTimeout(t);
+      }
+    }
+    
+    prevMessagesLength.current = newLength;
+  }, [messages.length, tab, scrollToBottom]);
 
   useEffect(() => {
     if (!focusComposerKey) return;

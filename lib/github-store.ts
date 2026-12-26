@@ -83,6 +83,7 @@ const DRAFTS_LIST_CACHE_KEY = 'kin-drafts-list-cache';
 const DRAFTS_LIST_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes for stale-while-revalidate
 const DRAFT_SESSION_CACHE_KEY = 'kin-draft-session-cache';
 const SESSION_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const DRAFT_BACKUP_PREFIX = 'kin-draft-backup:';
 
 export function getConfig(): KinConfig | null {
   if (typeof window === 'undefined') return null;
@@ -231,6 +232,48 @@ function removeDraftFromSessionCache(id: string): void {
   setDraftSessionCache(cache);
 }
 
+export interface DraftBackup {
+  id: string;
+  title: string;
+  content: string;
+  status: Draft['status'];
+  savedAt: number;
+}
+
+export function saveDraftBackup(backup: DraftBackup): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(
+      `${DRAFT_BACKUP_PREFIX}${backup.id}`,
+      JSON.stringify(backup)
+    );
+  } catch {
+    console.warn('Failed to save draft backup to localStorage');
+  }
+}
+
+export function getDraftBackup(id: string): DraftBackup | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = localStorage.getItem(`${DRAFT_BACKUP_PREFIX}${id}`);
+    if (!stored) return null;
+    return JSON.parse(stored);
+  } catch {
+    return null;
+  }
+}
+
+export function clearDraftBackup(id: string): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(`${DRAFT_BACKUP_PREFIX}${id}`);
+}
+
+export function hasUnsavedBackup(id: string, currentContent: string, currentTitle: string): boolean {
+  const backup = getDraftBackup(id);
+  if (!backup) return false;
+  return backup.content !== currentContent || backup.title !== currentTitle;
+}
+
 function parseRepo(repo: string): { owner: string; repo: string } {
   const parts = repo.replace(/^https?:\/\/github\.com\//, '').split('/');
   return { owner: parts[0], repo: parts[1] };
@@ -314,7 +357,7 @@ function countWords(text: string): number {
 }
 
 function draftToMarkdown(draft: Draft): string {
-  const frontmatter = [
+  const frontmatterLines = [
     '---',
     `id: "${draft.id}"`,
     `title: "${draft.title.replace(/"/g, '\\"')}"`,
@@ -323,23 +366,27 @@ function draftToMarkdown(draft: Draft): string {
     `updatedAt: "${draft.updatedAt.toISOString()}"`,
     draft.aiSummary ? `aiSummary: "${draft.aiSummary.replace(/"/g, '\\"')}"` : null,
     '---',
-    '',
-  ].filter(Boolean).join('\n');
+  ].filter((line): line is string => line !== null);
   
-  return frontmatter + draft.content;
+  return frontmatterLines.join('\n') + '\n\n' + draft.content;
 }
 
 function markdownToDraft(content: string, filename: string): Draft | null {
-  const frontmatterMatch = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const normalizedContent = content.replace(/\r\n/g, '\n');
+  const frontmatterMatch = normalizedContent.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!frontmatterMatch) return null;
   
   const [, yaml, body] = frontmatterMatch;
   const meta: Record<string, string> = {};
   
   yaml.split('\n').forEach(line => {
-    const match = line.match(/^(\w+):\s*"?([^"]*)"?$/);
+    const match = line.match(/^(\w+):\s*"((?:[^"\\]|\\.)*)"\s*$|^(\w+):\s*([^"]\S*)\s*$/);
     if (match) {
-      meta[match[1]] = match[2];
+      if (match[1] && match[2] !== undefined) {
+        meta[match[1]] = match[2].replace(/\\"/g, '"');
+      } else if (match[3] && match[4]) {
+        meta[match[3]] = match[4];
+      }
     }
   });
   
@@ -599,26 +646,32 @@ export async function createDraft(
   }
 }
 
+const MAX_UPDATE_RETRIES = 3;
+
 export async function updateDraft(
   config: KinConfig,
   id: string,
-  updates: Partial<Draft>
+  updates: Partial<Draft>,
+  retryCount = 0
 ): Promise<Draft | null> {
   try {
-    const response = await githubFetch(config, 'drafts');
+    const response = await githubFetch(config, 'drafts', { bustCache: retryCount > 0 });
     if (!response.ok) return null;
     
     const files: GitHubFile[] = await response.json();
     const file = files.find(f => f.name.endsWith('.md') && f.name.includes(id));
     if (!file) return null;
     
-    const fileResponse = await githubFetch(config, file.path);
+    const fileResponse = await githubFetch(config, file.path, { bustCache: true });
     if (!fileResponse.ok) return null;
     
     const fileData = await fileResponse.json();
     const existingContent = decodeBase64Content(fileData.content);
     const existingDraft = markdownToDraft(existingContent, file.name);
-    if (!existingDraft) return null;
+    if (!existingDraft) {
+      console.error('Failed to parse existing draft content - file may be corrupted');
+      return null;
+    }
     
     const updatedDraft: Draft = {
       ...existingDraft,
@@ -642,8 +695,13 @@ export async function updateDraft(
     });
     
     if (updateResponse.status === 409) {
-      console.log('SHA conflict, retrying with fresh SHA...');
-      return updateDraft(config, id, updates);
+      if (retryCount >= MAX_UPDATE_RETRIES - 1) {
+        console.error(`SHA conflict persisted after ${MAX_UPDATE_RETRIES} retries`);
+        return null;
+      }
+      console.log(`SHA conflict, retrying with fresh SHA (attempt ${retryCount + 2}/${MAX_UPDATE_RETRIES})...`);
+      await sleep(100 * (retryCount + 1));
+      return updateDraft(config, id, updates, retryCount + 1);
     }
     
     if (!updateResponse.ok) {

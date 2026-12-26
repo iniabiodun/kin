@@ -421,6 +421,22 @@ h1, h2, h3,
   margin-bottom: 0.5em;
 }
 
+.prose-editor a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--kin-ink-soft, rgba(0, 0, 0, 0.35));
+  text-underline-offset: 2px;
+  transition: text-decoration-color 0.15s ease;
+}
+
+.prose-editor a:hover {
+  text-decoration-color: var(--kin-ink, currentColor);
+}
+
+.prose-editor a:visited {
+  text-decoration-color: var(--kin-ink-soft, rgba(0, 0, 0, 0.3));
+}
+
 .prose-editor .is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: var(--text-tertiary);
