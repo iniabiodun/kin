@@ -4,6 +4,11 @@
  * Stores drafts as clean Markdown files with YAML frontmatter in `drafts/<slug>.md`
  * Ellis data (brainstorm messages, suggestions, materials) stored in `.kin/<slug>/`
  * Uses GitHub's REST Contents API with fine-grained PAT
+ * 
+ * Performance optimizations:
+ * - Parallel fetching for draft files (not sequential N+1)
+ * - Drafts list cache with stale-while-revalidate
+ * - Smart cache-busting (only on writes, not every read)
  */
 
 export interface Draft {
@@ -68,8 +73,10 @@ interface GitHubFile {
 
 const CONFIG_KEY = 'kin-config';
 const SHA_CACHE_KEY = 'kin-sha-cache';
+const DRAFTS_LIST_CACHE_KEY = 'kin-drafts-list-cache';
+const DRAFTS_LIST_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes for stale-while-revalidate
 const DRAFT_SESSION_CACHE_KEY = 'kin-draft-session-cache';
-const SESSION_CACHE_TTL_MS = 30000; // 30 seconds
+const SESSION_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
 
 export function getConfig(): KinConfig | null {
   if (typeof window === 'undefined') return null;
@@ -89,6 +96,7 @@ export function setConfig(config: KinConfig): void {
 export function clearConfig(): void {
   localStorage.removeItem(CONFIG_KEY);
   localStorage.removeItem(SHA_CACHE_KEY);
+  localStorage.removeItem(DRAFTS_LIST_CACHE_KEY);
   clearDraftSessionCache();
 }
 
@@ -113,14 +121,49 @@ function updateSha(path: string, sha: string): void {
   setShaCache(cache);
 }
 
-function getSha(path: string): string | undefined {
-  return getShaCache()[path];
-}
-
 function removeSha(path: string): void {
   const cache = getShaCache();
   delete cache[path];
   setShaCache(cache);
+}
+
+interface DraftsListCache {
+  drafts: Draft[];
+  cachedAt: number;
+}
+
+function getDraftsListCache(): DraftsListCache | null {
+  if (typeof window === 'undefined') return null;
+  const stored = localStorage.getItem(DRAFTS_LIST_CACHE_KEY);
+  if (!stored) return null;
+  try {
+    const parsed = JSON.parse(stored);
+    return {
+      ...parsed,
+      drafts: parsed.drafts.map((d: Draft) => ({
+        ...d,
+        createdAt: new Date(d.createdAt),
+        updatedAt: new Date(d.updatedAt),
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function setDraftsListCache(drafts: Draft[]): void {
+  if (typeof window === 'undefined') return;
+  const cache: DraftsListCache = {
+    drafts,
+    cachedAt: Date.now(),
+  };
+  localStorage.setItem(DRAFTS_LIST_CACHE_KEY, JSON.stringify(cache));
+}
+
+function invalidateDraftsListCache(): void {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(DRAFTS_LIST_CACHE_KEY);
+  }
 }
 
 interface DraftSessionCache {
@@ -202,27 +245,28 @@ function decodeBase64Content(base64: string): string {
   return new TextDecoder('utf-8').decode(bytes);
 }
 
+interface GithubFetchOptions extends RequestInit {
+  bustCache?: boolean;
+}
+
 async function githubFetch(
   config: KinConfig,
   path: string,
-  options: RequestInit = {}
+  options: GithubFetchOptions = {}
 ): Promise<Response> {
   const { owner, repo } = parseRepo(config.githubRepo);
-  // Add timestamp to bust caches for GET requests without using CORS-disallowed headers
-  const isGet = !options.method || options.method === 'GET';
-  const cacheBuster = isGet ? `?t=${Date.now()}` : '';
+  const { bustCache = false, ...fetchOptions } = options;
+  const isGet = !fetchOptions.method || fetchOptions.method === 'GET';
+  const cacheBuster = isGet && bustCache ? `?t=${Date.now()}` : '';
   const url = `https://api.github.com/repos/${owner}/${repo}/contents/${path}${cacheBuster}`;
   
   return fetch(url, {
-    ...options,
-    cache: 'no-store',
+    ...fetchOptions,
     headers: {
       'Authorization': `Bearer ${config.githubToken}`,
       'Accept': 'application/vnd.github.v3+json',
       'X-GitHub-Api-Version': '2022-11-28',
-      // Note: Do NOT send 'Cache-Control' header — GitHub API doesn't allow it
-      // in CORS preflight Access-Control-Allow-Headers, causing browser fetch to fail
-      ...options.headers,
+      ...fetchOptions.headers,
     },
   });
 }
@@ -230,13 +274,10 @@ async function githubFetch(
 export async function verifyGitHubAccess(config: KinConfig): Promise<boolean> {
   try {
     const { owner, repo } = parseRepo(config.githubRepo);
-    // Add timestamp to bust caches without using CORS-disallowed headers
-    const response = await fetch(`https://api.github.com/repos/${owner}/${repo}?t=${Date.now()}`, {
-      cache: 'no-store',
+    const response = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
       headers: {
         'Authorization': `Bearer ${config.githubToken}`,
         'Accept': 'application/vnd.github.v3+json',
-        // Note: Do NOT send 'Cache-Control' header — not allowed by GitHub CORS
       },
     });
     return response.ok;
@@ -315,40 +356,102 @@ async function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-export async function listDrafts(config: KinConfig): Promise<Draft[]> {
+/**
+ * Fetch a single draft file content.
+ */
+async function fetchDraftFile(
+  config: KinConfig,
+  file: GitHubFile,
+  bustCache = false
+): Promise<Draft | null> {
   try {
-    const response = await githubFetch(config, 'drafts');
+    const fileResponse = await githubFetch(config, file.path, { bustCache });
+    if (!fileResponse.ok) return null;
     
-    if (response.status === 404) {
-      return [];
+    const fileData = await fileResponse.json();
+    updateSha(file.path, fileData.sha);
+    const content = decodeBase64Content(fileData.content);
+    return markdownToDraft(content, file.name);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch all drafts in parallel (not sequential N+1).
+ */
+async function fetchDraftsFromNetwork(config: KinConfig, bustCache = false): Promise<Draft[]> {
+  const response = await githubFetch(config, 'drafts', { bustCache });
+  
+  if (response.status === 404) {
+    return [];
+  }
+  
+  if (!response.ok) {
+    throw new Error(`Failed to list drafts: ${response.status}`);
+  }
+  
+  const files: GitHubFile[] = await response.json();
+  const mdFiles = files.filter(f => f.type === 'file' && f.name.endsWith('.md'));
+  
+  const draftPromises = mdFiles.map(file => fetchDraftFile(config, file, bustCache));
+  const results = await Promise.all(draftPromises);
+  
+  const drafts = results.filter((d): d is Draft => d !== null);
+  drafts.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  
+  drafts.forEach(draft => {
+    const file = mdFiles.find(f => f.name.includes(draft.id));
+    if (file) {
+      cacheDraftInSession(draft.id, draft, file.path);
     }
-    
-    if (!response.ok) {
-      throw new Error(`Failed to list drafts: ${response.status}`);
+  });
+  
+  return drafts;
+}
+
+/**
+ * List all drafts with stale-while-revalidate caching.
+ * Returns cached data immediately if available, refreshes in background.
+ */
+export async function listDrafts(config: KinConfig): Promise<Draft[]> {
+  const cached = getDraftsListCache();
+  const now = Date.now();
+  
+  if (cached) {
+    const age = now - cached.cachedAt;
+    if (age < DRAFTS_LIST_CACHE_TTL_MS) {
+      fetchDraftsFromNetwork(config, false)
+        .then(setDraftsListCache)
+        .catch(() => {});
+      return cached.drafts;
     }
-    
-    const files: GitHubFile[] = await response.json();
-    const drafts: Draft[] = [];
-    
-    for (const file of files) {
-      if (file.type === 'file' && file.name.endsWith('.md')) {
-        const fileResponse = await githubFetch(config, file.path);
-        if (fileResponse.ok) {
-          const fileData = await fileResponse.json();
-          updateSha(file.path, fileData.sha);
-          const content = decodeBase64Content(fileData.content);
-          const draft = markdownToDraft(content, file.name);
-          if (draft) {
-            drafts.push(draft);
-          }
-        }
-      }
-    }
-    
-    return drafts.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  }
+  
+  try {
+    const drafts = await fetchDraftsFromNetwork(config, false);
+    setDraftsListCache(drafts);
+    return drafts;
   } catch (error) {
     console.error('Failed to list drafts:', error);
+    if (cached) {
+      return cached.drafts;
+    }
     return [];
+  }
+}
+
+/**
+ * Force refresh drafts list from network.
+ */
+export async function refreshDraftsList(config: KinConfig): Promise<Draft[]> {
+  try {
+    const drafts = await fetchDraftsFromNetwork(config, true);
+    setDraftsListCache(drafts);
+    return drafts;
+  } catch (error) {
+    console.error('Failed to refresh drafts:', error);
+    return getDraftsListCache()?.drafts ?? [];
   }
 }
 
@@ -356,6 +459,14 @@ export async function getDraft(config: KinConfig, id: string): Promise<Draft | n
   const cachedDraft = getDraftFromSessionCache(id);
   if (cachedDraft) {
     return cachedDraft;
+  }
+
+  const listCache = getDraftsListCache();
+  if (listCache) {
+    const fromList = listCache.drafts.find(d => d.id === id);
+    if (fromList) {
+      return fromList;
+    }
   }
 
   const maxRetries = 3;
@@ -367,7 +478,7 @@ export async function getDraft(config: KinConfig, id: string): Promise<Draft | n
     }
 
     try {
-      const response = await githubFetch(config, 'drafts');
+      const response = await githubFetch(config, 'drafts', { bustCache: attempt > 0 });
       
       if (response.status === 404) {
         if (attempt < maxRetries - 1) continue;
@@ -387,19 +498,9 @@ export async function getDraft(config: KinConfig, id: string): Promise<Draft | n
         return null;
       }
       
-      const fileResponse = await githubFetch(config, file.path);
-      if (!fileResponse.ok) {
-        if (attempt < maxRetries - 1) continue;
-        return null;
-      }
-      
-      const fileData = await fileResponse.json();
-      updateSha(file.path, fileData.sha);
-      const content = decodeBase64Content(fileData.content);
-      const draft = markdownToDraft(content, file.name);
-      
+      const draft = await fetchDraftFile(config, file, attempt > 0);
       if (draft) {
-        removeDraftFromSessionCache(id);
+        cacheDraftInSession(id, draft, file.path);
       }
       
       return draft;
@@ -477,6 +578,7 @@ export async function createDraft(
     updateSha(path, result.content.sha);
     
     cacheDraftInSession(id, draft, path);
+    invalidateDraftsListCache();
     
     return { draft };
   } catch (error) {
@@ -546,6 +648,9 @@ export async function updateDraft(
     
     const result = await updateResponse.json();
     updateSha(file.path, result.content.sha);
+    cacheDraftInSession(id, updatedDraft, file.path);
+    invalidateDraftsListCache();
+    
     return updatedDraft;
   } catch (error) {
     console.error('Failed to update draft:', error);
@@ -583,6 +688,7 @@ export async function deleteDraft(config: KinConfig, id: string): Promise<boolea
     
     removeSha(file.path);
     removeDraftFromSessionCache(id);
+    invalidateDraftsListCache();
     
     await deleteEllisData(config, id);
     
@@ -793,10 +899,8 @@ export async function pollForBotReply(
   while (Date.now() - start < timeout) {
     await new Promise(r => setTimeout(r, pollInterval));
     
-    // Fetch fresh data with cache-busting
     const data = await getEllisDataFresh(config, draftId);
     
-    // Find a message from assistant or ellis-bot that came after our user message
     const afterIndex = data.messages.findIndex(m => m.id === afterMessageId);
     if (afterIndex === -1) continue;
     
@@ -822,7 +926,7 @@ async function getEllisDataFresh(config: KinConfig, draftId: string): Promise<El
   const path = `.kin/${draftId}/data.json`;
   
   try {
-    const response = await githubFetch(config, path);
+    const response = await githubFetch(config, path, { bustCache: true });
     
     if (response.status === 404) {
       return { messages: [], suggestions: [], materials: [] };

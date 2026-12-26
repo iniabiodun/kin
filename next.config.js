@@ -6,8 +6,11 @@ const nextConfig = {
   },
   reactStrictMode: true,
   trailingSlash: true,
-  // Keep preview screenshots spotless (no bottom-left Next.js badge)
-  devIndicators: false,
+  devIndicators: {
+    appIsrStatus: false,
+    buildActivity: false,
+    buildActivityPosition: 'bottom-right',
+  },
 };
 
 module.exports = nextConfig;
