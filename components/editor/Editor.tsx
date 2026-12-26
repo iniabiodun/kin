@@ -1,6 +1,6 @@
 'use client';
 
-import { useEditor, EditorContent } from '@tiptap/react';
+import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Typography from '@tiptap/extension-typography';
@@ -8,8 +8,17 @@ import Highlight from '@tiptap/extension-highlight';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { Extension } from '@tiptap/core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 import { Skeleton } from '@/components/ui/skeleton-clean';
+import { KinImage, KinPrototype } from '@/lib/editor-extensions';
+import {
+  getConfig,
+  uploadAsset,
+  resolveKinAssetUrl,
+  fetchPrototypeHtml,
+  toKinAssetUrl,
+  getKinAssetPath,
+} from '@/lib/github-store';
 
 export interface SelectionInfo {
   text: string;
@@ -24,6 +33,8 @@ interface EditorProps {
   onSelectionChange?: (selection: SelectionInfo | null) => void;
   /** Soft warm highlight kept while the Ask Kin card is open (does not mutate draft HTML). */
   pinnedRange?: { from: number; to: number } | null;
+  /** Article ID for asset uploads. */
+  articleId?: string;
 }
 
 const pinKey = new PluginKey('kinAskPin');
@@ -53,9 +64,45 @@ function PinHighlightExtension(getRange: () => { from: number; to: number } | nu
   });
 }
 
-export function Editor({ content, onChange, onSelectionChange, pinnedRange = null }: EditorProps) {
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+function isImageFile(file: File): boolean {
+  return ALLOWED_IMAGE_TYPES.includes(file.type);
+}
+
+export function Editor({ content, onChange, onSelectionChange, pinnedRange = null, articleId }: EditorProps) {
   const pinnedRef = useRef(pinnedRange);
   pinnedRef.current = pinnedRange;
+  const editorContainerRef = useRef<HTMLDivElement>(null);
+
+  const handleImageUpload = useCallback(async (file: File, editor: TipTapEditor) => {
+    if (!articleId) {
+      console.warn('Cannot upload image: no articleId');
+      return;
+    }
+
+    const config = getConfig();
+    if (!config) {
+      console.warn('Cannot upload image: not connected to GitHub');
+      return;
+    }
+
+    const { path, error } = await uploadAsset(config, articleId, file, 'image');
+    if (error || !path) {
+      console.error('Failed to upload image:', error);
+      return;
+    }
+
+    const kinAssetUrl = toKinAssetUrl(path);
+    
+    editor.chain().focus().insertContent({
+      type: 'kinImage',
+      attrs: {
+        src: kinAssetUrl,
+        alt: file.name.replace(/\.[^/.]+$/, ''),
+      },
+    }).run();
+  }, [articleId]);
 
   const editor = useEditor({
     extensions: [
@@ -69,11 +116,62 @@ export function Editor({ content, onChange, onSelectionChange, pinnedRange = nul
       Typography,
       Highlight.configure({ multicolor: true }),
       PinHighlightExtension(() => pinnedRef.current),
+      KinImage,
+      KinPrototype,
     ],
     content,
     editorProps: {
       attributes: {
         class: 'prose-editor outline-none min-h-[50vh]',
+      },
+      handleDrop: (view, event, slice, moved) => {
+        if (moved || !event.dataTransfer?.files?.length) {
+          return false;
+        }
+
+        const files = Array.from(event.dataTransfer.files);
+        const imageFiles = files.filter(isImageFile);
+
+        if (imageFiles.length === 0) {
+          return false;
+        }
+
+        event.preventDefault();
+
+        const editorInstance = editor;
+        if (!editorInstance) return true;
+
+        imageFiles.forEach(file => {
+          handleImageUpload(file, editorInstance);
+        });
+
+        return true;
+      },
+      handlePaste: (view, event) => {
+        const items = event.clipboardData?.items;
+        if (!items) return false;
+
+        const imageItems = Array.from(items).filter(
+          item => item.kind === 'file' && isImageFile(item.getAsFile()!)
+        );
+
+        if (imageItems.length === 0) {
+          return false;
+        }
+
+        event.preventDefault();
+
+        const editorInstance = editor;
+        if (!editorInstance) return true;
+
+        imageItems.forEach(item => {
+          const file = item.getAsFile();
+          if (file) {
+            handleImageUpload(file, editorInstance);
+          }
+        });
+
+        return true;
       },
     },
     onUpdate: ({ editor }) => {
@@ -121,11 +219,59 @@ export function Editor({ content, onChange, onSelectionChange, pinnedRange = nul
     }
   }, [content, editor]);
 
-  // Refresh decorations when the pinned range changes
   useEffect(() => {
     if (!editor) return;
     editor.view.dispatch(editor.state.tr.setMeta(pinKey, pinnedRange));
   }, [editor, pinnedRange?.from, pinnedRange?.to]);
+
+  useEffect(() => {
+    const container = editorContainerRef.current;
+    if (!container) return;
+
+    const handleAssetResolve = async (event: Event) => {
+      const customEvent = event as CustomEvent<{ src: string; callback: (url: string) => void }>;
+      const { src, callback } = customEvent.detail;
+
+      const config = getConfig();
+      if (!config) {
+        callback('');
+        return;
+      }
+
+      const resolvedUrl = await resolveKinAssetUrl(config, src);
+      callback(resolvedUrl);
+    };
+
+    const handlePrototypeResolve = async (event: Event) => {
+      const customEvent = event as CustomEvent<{ src: string; callback: (html: string) => void }>;
+      const { src, callback } = customEvent.detail;
+
+      const config = getConfig();
+      if (!config) {
+        callback('');
+        return;
+      }
+
+      const path = getKinAssetPath(src);
+      const { html, error } = await fetchPrototypeHtml(config, path);
+      
+      if (error || !html) {
+        console.warn('Failed to resolve prototype:', error);
+        callback('');
+        return;
+      }
+
+      callback(html);
+    };
+
+    container.addEventListener('kin-resolve-asset', handleAssetResolve);
+    container.addEventListener('kin-resolve-prototype', handlePrototypeResolve);
+
+    return () => {
+      container.removeEventListener('kin-resolve-asset', handleAssetResolve);
+      container.removeEventListener('kin-resolve-prototype', handlePrototypeResolve);
+    };
+  }, []);
 
   if (!editor) {
     return (
@@ -138,5 +284,11 @@ export function Editor({ content, onChange, onSelectionChange, pinnedRange = nul
     );
   }
 
-  return <EditorContent editor={editor} />;
+  return (
+    <div ref={editorContainerRef}>
+      <EditorContent editor={editor} />
+    </div>
+  );
 }
+
+export { type TipTapEditor };

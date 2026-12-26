@@ -72,12 +72,17 @@ function withKinSignoff(content: string): string {
 }
 
 function toThread(m: BrainstormMessage): ThreadMessage {
-  const fromKin = m.role === 'assistant' || m.role === 'ellis-bot';
+  const fromBot = m.role === 'assistant' || m.role === 'ellis-bot';
+  const authorName = fromBot ? (m.author || 'Kin') : 'Ini';
+  const isKin = fromBot && (!m.author || m.author === 'Kin');
+  
   return {
     id: m.id,
-    author: fromKin ? KIN : INI,
+    author: fromBot 
+      ? (isKin ? KIN : { name: authorName, assistant: true, avatar: <EllisOrb /> })
+      : INI,
     createdAt: new Date(m.createdAt),
-    text: fromKin ? withKinSignoff(m.content) : m.content,
+    text: fromBot ? withKinSignoff(m.content) : m.content,
     quote: m.quotedText,
   };
 }
@@ -242,35 +247,51 @@ export function EllisSidebar({
       <div className="kin-ellis__notes" hidden={tab !== 'notes'}>
         {(edits.length > 0 || notes.length > 0 || applied.length > 0) ? (
           <div className="kin-ellis__suggestions kin-ellis__suggestions--page">
-            {edits.map(s => (
-              <InlineDiff
-                key={s.id}
-                className="kin-ellis__diff"
-                label={s.content ? `Kin · ${s.content}` : 'Suggested by Kin — K.'}
-                original={s.selectedText ?? ''}
-                suggested={s.suggestedText ?? ''}
-                onDone={finalText => markApplied(s.id, s.content || 'Suggested edit', s.selectedText ?? '', finalText)}
-              />
-            ))}
+            {edits.map(s => {
+              const authorName = s.author || 'Kin';
+              const label = s.content 
+                ? `${authorName} · ${s.content}` 
+                : `Suggested by ${authorName} — ${authorName.charAt(0)}.`;
+              return (
+                <InlineDiff
+                  key={s.id}
+                  className="kin-ellis__diff"
+                  label={label}
+                  original={s.selectedText ?? ''}
+                  suggested={s.suggestedText ?? ''}
+                  onDone={finalText => markApplied(s.id, s.content || 'Suggested edit', s.selectedText ?? '', finalText)}
+                />
+              );
+            })}
             {applied.map(a => (
               <SavedRow key={a.id} title="Edit applied to your draft" detail={a.label} />
             ))}
-            {notes.map(s => (
-              <article key={s.id} className="kin-note">
-                <p className="kin-note__text">{s.content}</p>
-                <div className="kin-note__foot">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="kin-note__dismiss"
-                    onClick={() => onDismissSuggestion(s.id)}
-                  >
-                    Dismiss
-                  </Button>
-                </div>
-              </article>
-            ))}
+            {notes.map(s => {
+              const authorName = s.author || 'Kin';
+              const isOtherBot = authorName !== 'Kin';
+              return (
+                <article key={s.id} className="kin-note">
+                  {isOtherBot && (
+                    <div className="kin-note__author">
+                      <span className="kin-note__author-name">{authorName}</span>
+                      <span className="kin-note__author-badge">Bot</span>
+                    </div>
+                  )}
+                  <p className="kin-note__text">{s.content}</p>
+                  <div className="kin-note__foot">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="kin-note__dismiss"
+                      onClick={() => onDismissSuggestion(s.id)}
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         ) : (
           <EmptyState

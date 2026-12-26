@@ -646,6 +646,7 @@ export function EditorView({ article }: EditorViewProps) {
                   onChange={handleContentChange}
                   onSelectionChange={handleSelectionChange}
                   pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
+                  articleId={article.id}
                 />
               </div>
             </div>
