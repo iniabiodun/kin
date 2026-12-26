@@ -345,8 +345,20 @@ export function EditorView({ article }: EditorViewProps) {
         return { status: 'cut', partial: result.partial };
       }
 
-      cues.unavailable();
-      return { status: 'unavailable', reason: result.reason, isKeyError: result.isKeyError };
+      // Key errors (invalid key, billing) should not fall back
+      if (result.isKeyError) {
+        cues.unavailable();
+        return { status: 'unavailable', reason: result.reason, isKeyError: true };
+      }
+
+      // Transient errors (network, rate limit, server issues) fall back to GitHub bot polling
+      if (result.canFallback) {
+        console.log('OpenAI unavailable, falling back to GitHub bot polling');
+        // Continue to polling mode below
+      } else {
+        cues.unavailable();
+        return { status: 'unavailable', reason: result.reason };
+      }
     }
 
     // No OpenAI key: poll for GitHub bot reply

@@ -87,7 +87,7 @@ function redact(message: string): string {
 export type KinStreamResult =
   | { status: 'done'; content: string }
   | { status: 'cut'; partial: string }
-  | { status: 'unavailable'; reason: string; isKeyError?: boolean };
+  | { status: 'unavailable'; reason: string; isKeyError?: boolean; canFallback?: boolean };
 
 /**
  * Streams Kin's reply as text deltas directly from the browser.
@@ -137,16 +137,16 @@ export async function streamKin(
         return { status: 'unavailable', reason: 'Invalid API key. Check your key in Settings.', isKeyError: true };
       }
       if (response.status === 429) {
-        return { status: 'unavailable', reason: 'Rate limited. Wait a moment and try again.' };
+        return { status: 'unavailable', reason: 'Rate limited. Falling back to Kin bot.', canFallback: true };
       }
       if (response.status === 402 || message.includes('quota') || message.includes('billing')) {
         return { status: 'unavailable', reason: 'API quota exceeded. Check your OpenAI billing.', isKeyError: true };
       }
       if (response.status === 503 || response.status === 500) {
-        return { status: 'unavailable', reason: 'OpenAI is having issues. Try again in a moment.' };
+        return { status: 'unavailable', reason: 'OpenAI is having issues. Falling back to Kin bot.', canFallback: true };
       }
       
-      return { status: 'unavailable', reason: 'Could not reach OpenAI. Try again in a moment.' };
+      return { status: 'unavailable', reason: 'Could not reach OpenAI. Falling back to Kin bot.', canFallback: true };
     }
 
     if (!response.body) {
@@ -203,17 +203,26 @@ export async function streamKin(
     return { status: 'done', content: accumulated };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    const name = error instanceof Error ? error.name : '';
     console.error('Kin stream error:', redact(message));
     
     if (accumulated) {
       return { status: 'cut', partial: accumulated };
     }
     
-    if (message.includes('NetworkError') || message.includes('fetch') || message.includes('Failed to fetch')) {
-      return { status: 'unavailable', reason: 'Network error. Check your connection.' };
+    const isNetworkError = 
+      name === 'TypeError' && message.includes('Failed to fetch') ||
+      message.includes('NetworkError') ||
+      message.includes('network') ||
+      message.includes('ECONNREFUSED') ||
+      message.includes('ETIMEDOUT') ||
+      name === 'AbortError';
+    
+    if (isNetworkError) {
+      return { status: 'unavailable', reason: 'Network issue. Falling back to Kin bot.', canFallback: true };
     }
     
-    return { status: 'unavailable', reason: 'Could not reach OpenAI. Try again in a moment.' };
+    return { status: 'unavailable', reason: 'Could not reach OpenAI. Falling back to Kin bot.', canFallback: true };
   }
 }
 
