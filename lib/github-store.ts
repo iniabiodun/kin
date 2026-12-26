@@ -29,6 +29,8 @@ export interface BrainstormMessage {
   content: string;
   /** Optional highlighted draft passage this message refers to (backward-compatible). */
   quotedText?: string;
+  /** Author name for collaborating bots (e.g. "Kin", "Kit", "Jig"). Defaults to "Kin" for assistant/ellis-bot. */
+  author?: string;
   createdAt: Date;
 }
 
@@ -44,6 +46,8 @@ export interface Suggestion {
   status: 'pending' | 'accepted' | 'rejected';
   createdAt: Date;
   source: string;
+  /** Author name for collaborating bots (e.g. "Kin", "Kit", "Jig"). Defaults to "Kin". */
+  author?: string;
 }
 
 export interface Material {
@@ -55,6 +59,8 @@ export interface Material {
   url?: string;
   createdAt: Date;
   updatedAt: Date;
+  /** Author name for collaborating bots (e.g. "Kin", "Kit", "Jig"). Defaults to "Kin". */
+  author?: string;
 }
 
 export interface KinConfig {
@@ -871,6 +877,251 @@ export async function updateSuggestionStatus(
     await saveEllisData(config, draftId, data);
   }
 }
+
+// ==========================================================================
+// Asset handling for photos and prototypes in private repos
+// ==========================================================================
+
+const ASSET_BLOB_CACHE_KEY = 'kin-asset-blob-cache';
+const ASSET_BLOB_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+interface AssetBlobCacheEntry {
+  blobUrl: string;
+  sha: string;
+  expiresAt: number;
+}
+
+function getAssetBlobCache(): Record<string, AssetBlobCacheEntry> {
+  if (typeof window === 'undefined') return {};
+  const stored = sessionStorage.getItem(ASSET_BLOB_CACHE_KEY);
+  if (!stored) return {};
+  try {
+    return JSON.parse(stored);
+  } catch {
+    return {};
+  }
+}
+
+function setAssetBlobCache(cache: Record<string, AssetBlobCacheEntry>): void {
+  sessionStorage.setItem(ASSET_BLOB_CACHE_KEY, JSON.stringify(cache));
+}
+
+function getCachedAssetBlob(path: string): string | null {
+  const cache = getAssetBlobCache();
+  const entry = cache[path];
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    delete cache[path];
+    setAssetBlobCache(cache);
+    return null;
+  }
+  return entry.blobUrl;
+}
+
+function cacheAssetBlob(path: string, blobUrl: string, sha: string): void {
+  const cache = getAssetBlobCache();
+  cache[path] = {
+    blobUrl,
+    sha,
+    expiresAt: Date.now() + ASSET_BLOB_CACHE_TTL_MS,
+  };
+  setAssetBlobCache(cache);
+}
+
+/**
+ * Upload an asset (image or prototype) to the GitHub repo.
+ * Returns the path where the asset was stored.
+ */
+export async function uploadAsset(
+  config: KinConfig,
+  articleId: string,
+  file: File,
+  type: 'image' | 'prototype',
+  customFilename?: string
+): Promise<{ path: string; error?: string }> {
+  const ext = file.name.split('.').pop()?.toLowerCase() || 'bin';
+  const timestamp = Date.now().toString(36);
+  const slug = customFilename || `${timestamp}-${Math.random().toString(36).slice(2, 6)}`;
+  const folder = type === 'image' ? 'assets' : 'prototypes';
+  const filename = type === 'prototype' ? `${slug}.html` : `${slug}.${ext}`;
+  const path = `${folder}/${articleId}/${filename}`;
+
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(arrayBuffer);
+    const binary = bytes.reduce((acc, byte) => acc + String.fromCharCode(byte), '');
+    const base64Content = btoa(binary);
+
+    const response = await githubFetch(config, path, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Add ${type}: ${filename}`,
+        content: base64Content,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      const errorMessage = errorData.message || `GitHub API error: ${response.status}`;
+      console.error(`Failed to upload ${type}:`, errorData);
+
+      if (response.status === 401) {
+        return { path: '', error: 'Authentication failed. Please check your GitHub token.' };
+      }
+      if (response.status === 403) {
+        return { path: '', error: 'Permission denied. Make sure your token has Contents write access.' };
+      }
+
+      return { path: '', error: errorMessage };
+    }
+
+    const result = await response.json();
+    updateSha(path, result.content.sha);
+
+    return { path };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    console.error(`Failed to upload ${type}:`, error);
+    return { path: '', error: `Failed to upload ${type}: ${message}` };
+  }
+}
+
+/**
+ * Fetch an asset from the private GitHub repo with authentication.
+ * Returns a blob URL that can be used in <img> or <iframe> srcDoc.
+ */
+export async function fetchAssetBlob(
+  config: KinConfig,
+  assetPath: string
+): Promise<{ blobUrl: string; error?: string }> {
+  const cached = getCachedAssetBlob(assetPath);
+  if (cached) {
+    return { blobUrl: cached };
+  }
+
+  try {
+    const response = await githubFetch(config, assetPath);
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        return { blobUrl: '', error: 'Asset not found' };
+      }
+      return { blobUrl: '', error: `Failed to fetch asset: ${response.status}` };
+    }
+
+    const fileData = await response.json();
+    const content = fileData.content;
+    const sha = fileData.sha;
+
+    const binaryString = atob(content.replace(/\n/g, ''));
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+
+    const ext = assetPath.split('.').pop()?.toLowerCase() || '';
+    let mimeType = 'application/octet-stream';
+    if (['jpg', 'jpeg'].includes(ext)) mimeType = 'image/jpeg';
+    else if (ext === 'png') mimeType = 'image/png';
+    else if (ext === 'gif') mimeType = 'image/gif';
+    else if (ext === 'webp') mimeType = 'image/webp';
+    else if (ext === 'svg') mimeType = 'image/svg+xml';
+    else if (ext === 'html') mimeType = 'text/html';
+
+    const blob = new Blob([bytes], { type: mimeType });
+    const blobUrl = URL.createObjectURL(blob);
+
+    cacheAssetBlob(assetPath, blobUrl, sha);
+    updateSha(assetPath, sha);
+
+    return { blobUrl };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    console.error('Failed to fetch asset:', error);
+    return { blobUrl: '', error: `Failed to fetch asset: ${message}` };
+  }
+}
+
+/**
+ * Fetch the raw HTML content of a prototype file.
+ */
+export async function fetchPrototypeHtml(
+  config: KinConfig,
+  prototypePath: string
+): Promise<{ html: string; error?: string }> {
+  try {
+    const response = await githubFetch(config, prototypePath);
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        return { html: '', error: 'Prototype not found' };
+      }
+      return { html: '', error: `Failed to fetch prototype: ${response.status}` };
+    }
+
+    const fileData = await response.json();
+    const html = decodeBase64Content(fileData.content);
+    updateSha(prototypePath, fileData.sha);
+
+    return { html };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    console.error('Failed to fetch prototype:', error);
+    return { html: '', error: `Failed to fetch prototype: ${message}` };
+  }
+}
+
+/**
+ * Resolve a kin-asset:// URL to a blob URL.
+ * kin-asset://assets/article-id/filename.jpg → blob:...
+ */
+export async function resolveKinAssetUrl(
+  config: KinConfig,
+  kinAssetUrl: string
+): Promise<string> {
+  if (!kinAssetUrl.startsWith('kin-asset://')) {
+    return kinAssetUrl;
+  }
+
+  const path = kinAssetUrl.replace('kin-asset://', '');
+  const { blobUrl, error } = await fetchAssetBlob(config, path);
+
+  if (error || !blobUrl) {
+    console.warn(`Failed to resolve kin-asset URL: ${kinAssetUrl}`, error);
+    return '';
+  }
+
+  return blobUrl;
+}
+
+/**
+ * Convert a repo path to a kin-asset:// URL.
+ */
+export function toKinAssetUrl(path: string): string {
+  return `kin-asset://${path}`;
+}
+
+/**
+ * Check if a URL is a kin-asset:// URL.
+ */
+export function isKinAssetUrl(url: string): boolean {
+  return url.startsWith('kin-asset://');
+}
+
+/**
+ * Extract the path from a kin-asset:// URL.
+ */
+export function getKinAssetPath(kinAssetUrl: string): string {
+  if (!kinAssetUrl.startsWith('kin-asset://')) {
+    return kinAssetUrl;
+  }
+  return kinAssetUrl.replace('kin-asset://', '');
+}
+
+// ==========================================================================
+// Settings
+// ==========================================================================
 
 export interface Settings {
   ellisVoiceGuide: string;
