@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { slideNavigate } from '@/components/PageSlide';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Book, FileText, Sparkles } from 'lucide-react';
+import { Book, FileText } from 'lucide-react';
 import { getConfig, createDraft, type Draft } from '@/lib/github-store';
 import { deskCues } from '@/lib/sounds';
 
@@ -30,10 +30,34 @@ export function WritingDesk({ articles, userName = 'Ini' }: WritingDeskProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [currentIllustration, setCurrentIllustration] = useState(0);
-  const [illustrationLoaded, setIllustrationLoaded] = useState(false);
+  const [loadedImages, setLoadedImages] = useState<Set<number>>(new Set());
   const [isCreating, setIsCreating] = useState(false);
+  const preloadedRef = useRef(false);
 
   const latestDraft = articles.find(a => a.status === 'drafting' || a.status === 'idea') || articles[0];
+
+  useEffect(() => {
+    if (preloadedRef.current) return;
+    preloadedRef.current = true;
+    
+    const preloadImage = (index: number) => {
+      const img = new Image();
+      img.onload = () => {
+        setLoadedImages(prev => new Set([...prev, index]));
+      };
+      img.src = ILLUSTRATIONS[index];
+    };
+    
+    preloadImage(0);
+    
+    const timer = setTimeout(() => {
+      ILLUSTRATIONS.forEach((_, i) => {
+        if (i > 0) preloadImage(i);
+      });
+    }, 2000);
+    
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -89,8 +113,9 @@ export function WritingDesk({ articles, userName = 'Ini' }: WritingDeskProps) {
             key={src}
             src={src}
             alt=""
-            className={index === currentIllustration && illustrationLoaded ? 'is-visible' : ''}
-            onLoad={() => index === currentIllustration && setIllustrationLoaded(true)}
+            loading={index === 0 ? 'eager' : 'lazy'}
+            className={index === currentIllustration && loadedImages.has(index) ? 'is-visible' : ''}
+            onLoad={() => setLoadedImages(prev => new Set([...prev, index]))}
           />
         ))}
       </div>

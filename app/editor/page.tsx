@@ -15,6 +15,26 @@ import {
 
 type LoadingState = 'initializing' | 'loading' | 'loaded' | 'not-found' | 'no-id';
 
+const DRAFTS_LIST_CACHE_KEY = 'kin-drafts-list-cache';
+
+function getCachedDraft(id: string): Draft | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = localStorage.getItem(DRAFTS_LIST_CACHE_KEY);
+    if (!stored) return null;
+    const parsed = JSON.parse(stored);
+    const draft = parsed.drafts?.find((d: Draft) => d.id === id);
+    if (!draft) return null;
+    return {
+      ...draft,
+      createdAt: new Date(draft.createdAt),
+      updatedAt: new Date(draft.updatedAt),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function LoadingScreen({ message = 'Loading...' }: { message?: string }) {
   return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--bg-canvas)' }}>
@@ -43,36 +63,63 @@ function EditorContent() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
   
-  const [loadingState, setLoadingState] = useState<LoadingState>('initializing');
+  const [loadingState, setLoadingState] = useState<LoadingState>(() => {
+    if (!id) return 'no-id';
+    return getCachedDraft(id) ? 'loaded' : 'initializing';
+  });
   const [article, setArticle] = useState<(Draft & {
     brainstormMessages: BrainstormMessage[];
     suggestions: Suggestion[];
     materials: Material[];
-  }) | null>(null);
+  }) | null>(() => {
+    if (!id) return null;
+    const cached = getCachedDraft(id);
+    if (!cached) return null;
+    return {
+      ...cached,
+      brainstormMessages: [],
+      suggestions: [],
+      materials: [],
+    };
+  });
 
-  const loadArticle = useCallback(async (draftId: string) => {
+  const loadArticle = useCallback(async (draftId: string, skipDraftFetch = false) => {
     const config = getConfig();
     if (!config) {
       router.replace('/login/');
       return;
     }
 
-    setLoadingState('loading');
-
-    const draft = await getDraft(config, draftId);
-    if (!draft) {
-      setLoadingState('not-found');
-      return;
+    if (!skipDraftFetch) {
+      setLoadingState('loading');
     }
 
-    const ellisData = await getEllisData(config, draftId);
+    const [draft, ellisData] = await Promise.all([
+      skipDraftFetch ? Promise.resolve(null) : getDraft(config, draftId),
+      getEllisData(config, draftId),
+    ]);
+
+    if (!skipDraftFetch) {
+      if (!draft) {
+        setLoadingState('not-found');
+        return;
+      }
+      
+      setArticle({
+        ...draft,
+        brainstormMessages: ellisData.messages,
+        suggestions: ellisData.suggestions,
+        materials: ellisData.materials,
+      });
+    } else {
+      setArticle(prev => prev ? {
+        ...prev,
+        brainstormMessages: ellisData.messages,
+        suggestions: ellisData.suggestions,
+        materials: ellisData.materials,
+      } : null);
+    }
     
-    setArticle({
-      ...draft,
-      brainstormMessages: ellisData.messages,
-      suggestions: ellisData.suggestions,
-      materials: ellisData.materials,
-    });
     setLoadingState('loaded');
   }, [router]);
 
@@ -88,7 +135,8 @@ function EditorContent() {
       return;
     }
 
-    loadArticle(id);
+    const cached = getCachedDraft(id);
+    loadArticle(id, !!cached);
   }, [id, router, loadArticle]);
 
   if (loadingState === 'initializing') {
