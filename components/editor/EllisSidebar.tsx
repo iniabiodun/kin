@@ -32,10 +32,7 @@ const STARTERS = [
   'What is missing?',
 ];
 
-function formatErrorReply(reason: string, isKeyError?: boolean): string {
-  if (isKeyError) {
-    return `${reason} Your message is saved. — K.`;
-  }
+function formatErrorReply(reason: string): string {
   return `${reason} Your message is saved. — K.`;
 }
 
@@ -164,7 +161,7 @@ export function EllisSidebar({
         return { id: `cut-${Date.now()}`, author: KIN, createdAt: Date.now(), text: result.partial, note: CUT_NOTE };
       }
       // Show actual error reason
-      const errorText = formatErrorReply(result.reason || 'Something went wrong.', result.isKeyError);
+      const errorText = formatErrorReply(result.reason || 'Something went wrong.');
       return { id: `error-${Date.now()}`, author: KIN, createdAt: Date.now(), text: errorText };
     },
     [onSendMessage],
