@@ -17,6 +17,7 @@
     "@radix-ui/react-slot": "^1.1.1",
     "@radix-ui/react-tooltip": "^1.1.6",
     "@tiptap/extension-highlight": "^2.2.4",
+    "@tiptap/extension-link": "^2.27.3",
     "@tiptap/extension-placeholder": "^2.2.4",
     "@tiptap/extension-typography": "^2.2.4",
     "@tiptap/pm": "^2.2.4",

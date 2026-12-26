@@ -24,10 +24,15 @@ import {
   updateSuggestionStatus,
   hasOpenAiKey,
   pollForBotReply,
+  saveDraftBackup,
+  getDraftBackup,
+  clearDraftBackup,
+  hasUnsavedBackup,
   type Draft,
   type BrainstormMessage,
   type Suggestion,
   type Material,
+  type DraftBackup,
 } from '@/lib/github-store';
 import { streamKin, cues } from '@/lib/browser-llm';
 import { askKinCues } from '@/lib/sounds';
@@ -86,6 +91,8 @@ export function EditorView({ article }: EditorViewProps) {
   const [suggestions, setSuggestions] = useState(article.suggestions);
   const [materials, setMaterials] = useState(article.materials);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [pendingBackup, setPendingBackup] = useState<DraftBackup | null>(null);
   const [rightPanel, setRightPanel] = useState<EllisTab>('ellis');
   const [showMobilePanel, setShowMobilePanel] = useState(false);
   const [sheetShown, setSheetShown] = useState(false);
@@ -113,7 +120,15 @@ export function EditorView({ article }: EditorViewProps) {
   }, [showMobilePanel]);
   
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const backupTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const reducedMotion = useReducedMotion();
+  
+  const titleRef = useRef(title);
+  const contentRef = useRef(content);
+  const statusRef = useRef(status);
+  titleRef.current = title;
+  contentRef.current = content;
+  statusRef.current = status;
 
   const [targetWidth, setTargetWidth] = useState(SIDEBAR_DEFAULT_LG);
   const [isResizing, setIsResizing] = useState(false);
@@ -150,6 +165,43 @@ export function EditorView({ article }: EditorViewProps) {
     }
     setSidebarWidth(getDefaultWidth(), { jump: true });
   }, [setSidebarWidth]);
+
+  useEffect(() => {
+    const backup = getDraftBackup(article.id);
+    if (backup && (backup.content !== article.content || backup.title !== article.title)) {
+      setPendingBackup(backup);
+    }
+  }, [article.id, article.content, article.title]);
+
+  const saveBackupNow = useCallback(() => {
+    saveDraftBackup({
+      id: article.id,
+      title: titleRef.current,
+      content: contentRef.current,
+      status: statusRef.current,
+      savedAt: Date.now(),
+    });
+  }, [article.id]);
+
+  const scheduleBackup = useCallback(() => {
+    if (backupTimeoutRef.current) {
+      clearTimeout(backupTimeoutRef.current);
+    }
+    backupTimeoutRef.current = setTimeout(saveBackupNow, 300);
+  }, [saveBackupNow]);
+
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      saveBackupNow();
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      if (backupTimeoutRef.current) {
+        clearTimeout(backupTimeoutRef.current);
+      }
+    };
+  }, [saveBackupNow]);
 
   const calculateRubberBandWidth = useCallback((rawWidth: number): number => {
     if (rawWidth < SIDEBAR_MIN_WIDTH) {
@@ -237,15 +289,24 @@ export function EditorView({ article }: EditorViewProps) {
   const wordCount = content.replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean).length;
   const readTime = Math.max(1, Math.ceil(wordCount / 200));
 
-  const saveArticle = useCallback(async (updates: Partial<Draft>) => {
+  const saveArticle = useCallback(async (updates: Partial<Draft>): Promise<boolean> => {
     const config = getConfig();
-    if (!config) return;
+    if (!config) return false;
     
     setIsSaving(true);
+    setSaveFailed(false);
     try {
-      await updateDraft(config, article.id, updates);
+      const result = await updateDraft(config, article.id, updates);
+      if (result === null) {
+        setSaveFailed(true);
+        return false;
+      }
+      clearDraftBackup(article.id);
+      return true;
     } catch (error) {
       console.error('Failed to save:', error);
+      setSaveFailed(true);
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -253,29 +314,54 @@ export function EditorView({ article }: EditorViewProps) {
 
   const handleContentChange = useCallback((newContent: string) => {
     setContent(newContent);
+    scheduleBackup();
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
     saveTimeoutRef.current = setTimeout(() => {
       saveArticle({ content: newContent });
     }, 1000);
-  }, [saveArticle]);
+  }, [saveArticle, scheduleBackup]);
 
   const handleTitleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const newTitle = e.target.value;
     setTitle(newTitle);
+    scheduleBackup();
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
     saveTimeoutRef.current = setTimeout(() => {
       saveArticle({ title: newTitle });
     }, 500);
-  }, [saveArticle]);
+  }, [saveArticle, scheduleBackup]);
 
   const handleStatusChange = useCallback((newStatus: string) => {
     setStatus(newStatus as Draft['status']);
     saveArticle({ status: newStatus as Draft['status'] });
   }, [saveArticle]);
+
+  const handleRestoreBackup = useCallback(() => {
+    if (!pendingBackup) return;
+    setTitle(pendingBackup.title);
+    setContent(pendingBackup.content);
+    setStatus(pendingBackup.status);
+    setPendingBackup(null);
+    saveArticle({
+      title: pendingBackup.title,
+      content: pendingBackup.content,
+      status: pendingBackup.status,
+    });
+  }, [pendingBackup, saveArticle]);
+
+  const handleDiscardBackup = useCallback(() => {
+    clearDraftBackup(article.id);
+    setPendingBackup(null);
+  }, [article.id]);
+
+  const handleRetrySave = useCallback(() => {
+    setSaveFailed(false);
+    saveArticle({ title, content, status });
+  }, [saveArticle, title, content, status]);
 
   // Ref to track active polling so we can cancel on unmount or draft switch
   const pollingRef = useRef<{ cancelled: boolean } | null>(null);
@@ -624,11 +710,59 @@ export function EditorView({ article }: EditorViewProps) {
                 {isSaving && (
                   <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
                 )}
+                {saveFailed && !isSaving && (
+                  <span className="flex items-center gap-2 text-xs flex-shrink-0">
+                    <span style={{ color: 'var(--kin-ink-warn, #b45309)' }}>Save failed</span>
+                    <button
+                      type="button"
+                      onClick={handleRetrySave}
+                      className="underline"
+                      style={{ color: 'var(--kin-ink-soft)' }}
+                    >
+                      Retry save
+                    </button>
+                  </span>
+                )}
               </div>
             </div>
           </header>
 
           <div className="kin-editor-main flex-1 px-4 pb-24 lg:pb-8">
+            {pendingBackup && (
+              <div 
+                className="kin-editor-card mb-3"
+                style={{ 
+                  background: 'var(--kin-cotton)',
+                  padding: '12px 16px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--kin-line)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-4 text-sm">
+                  <span style={{ color: 'var(--kin-ink-soft)' }}>
+                    You have unsaved edits from an earlier session.
+                  </span>
+                  <div className="flex items-center gap-3 flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleRestoreBackup}
+                      className="underline"
+                      style={{ color: 'var(--kin-ink)' }}
+                    >
+                      Restore unsaved edits
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDiscardBackup}
+                      className="underline"
+                      style={{ color: 'var(--kin-ink-soft)' }}
+                    >
+                      Discard backup
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="kin-editor-card">
               <div className="panel p-6 sm:p-8">
                 <textarea
