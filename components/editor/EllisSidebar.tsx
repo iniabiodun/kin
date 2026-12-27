@@ -104,7 +104,7 @@ export function EllisSidebar({
   queuedAsk = null,
   onQueuedAskConsumed,
 }: EllisSidebarProps) {
-  const [initial] = useState(() => messages.map(toThread));
+  const [threadMessages, setThreadMessages] = useState<ThreadMessage[]>(() => messages.map(toThread));
   const [started, setStarted] = useState(messages.length > 0);
   const [count, setCount] = useState(messages.length);
   const [orbState, setOrbState] = useState<OrbState>('idle');
@@ -116,6 +116,30 @@ export function EllisSidebar({
   const prevMessagesLength = useRef(messages.length);
   const hasScrolledInitially = useRef(false);
   const userScrolledUp = useRef(false);
+  const wasEmptyRef = useRef(messages.length === 0);
+  
+  useEffect(() => {
+    setThreadMessages(prev => {
+      const incoming = messages.map(toThread);
+      if (incoming.length === 0) return prev;
+      
+      const incomingIds = new Set(incoming.map(m => m.id));
+      const localToKeep = prev.filter(m => !incomingIds.has(m.id) && !m.id.startsWith('error-') && !m.id.startsWith('cut-') && !m.id.startsWith('timeout-') && !m.id.startsWith('waiting-'));
+      const merged = [...incoming, ...localToKeep];
+      merged.sort((a, b) => {
+        const aTime = a.createdAt instanceof Date ? a.createdAt.getTime() : Number(a.createdAt);
+        const bTime = b.createdAt instanceof Date ? b.createdAt.getTime() : Number(b.createdAt);
+        return aTime - bTime;
+      });
+      
+      return merged;
+    });
+    
+    if (messages.length > 0) {
+      setStarted(true);
+      setCount(messages.length);
+    }
+  }, [messages]);
 
   const [applied, setApplied] = useState<{ id: string; label: string }[]>([]);
   const markApplied = (id: string, label: string, original: string, finalText: string) => {
@@ -217,6 +241,14 @@ export function EllisSidebar({
   useEffect(() => {
     if (tab !== 'ellis') return;
     
+    const wasEmpty = wasEmptyRef.current;
+    const isNowPopulated = messages.length > 0;
+    
+    if (wasEmpty && isNowPopulated) {
+      wasEmptyRef.current = false;
+      hasScrolledInitially.current = false;
+    }
+    
     if (!hasScrolledInitially.current) {
       const t = window.setTimeout(() => {
         scrollToBottom('instant');
@@ -227,7 +259,7 @@ export function EllisSidebar({
     
     userScrolledUp.current = false;
     scrollToBottom('smooth');
-  }, [tab, scrollToBottom]);
+  }, [tab, scrollToBottom, messages.length]);
 
   useEffect(() => {
     if (tab !== 'ellis') return;
@@ -372,7 +404,7 @@ export function EllisSidebar({
               ref={thread}
               placeholder="Ask Kin…"
               title="Kin"
-              messages={initial}
+              messages={threadMessages}
               currentUser={INI}
               assistant={KIN}
               onReply={reply}
