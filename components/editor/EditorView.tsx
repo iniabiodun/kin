@@ -90,6 +90,66 @@ export function EditorView({ article }: EditorViewProps) {
   const [messages, setMessages] = useState(article.brainstormMessages);
   const [suggestions, setSuggestions] = useState(article.suggestions);
   const [materials, setMaterials] = useState(article.materials);
+  
+  const prevArticleIdRef = useRef(article.id);
+  
+  useEffect(() => {
+    if (article.id !== prevArticleIdRef.current) {
+      prevArticleIdRef.current = article.id;
+      setTitle(article.title);
+      setContent(article.content || '');
+      setStatus(article.status);
+      setMessages(article.brainstormMessages);
+      setSuggestions(article.suggestions);
+      setMaterials(article.materials);
+      return;
+    }
+    
+    setMessages(prev => {
+      const incoming = article.brainstormMessages;
+      if (incoming.length === 0) return prev;
+      
+      const incomingIds = new Set(incoming.map(m => m.id));
+      
+      const optimisticToKeep = prev.filter(m => !incomingIds.has(m.id));
+      const merged = [...incoming, ...optimisticToKeep];
+      merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      
+      if (merged.length === prev.length && merged.every((m, i) => m.id === prev[i].id)) {
+        return prev;
+      }
+      return merged;
+    });
+    
+    setSuggestions(prev => {
+      const incoming = article.suggestions;
+      if (incoming.length === 0 && prev.length === 0) return prev;
+      
+      const incomingIds = new Set(incoming.map(s => s.id));
+      const localUpdates = prev.filter(s => !incomingIds.has(s.id) && s.status !== 'pending');
+      const merged = [...incoming, ...localUpdates];
+      
+      if (merged.length === prev.length && merged.every((s, i) => s.id === prev[i].id)) {
+        return prev;
+      }
+      return merged;
+    });
+    
+    setMaterials(prev => {
+      const incoming = article.materials;
+      if (incoming.length === 0 && prev.length === 0) return prev;
+      
+      const incomingIds = new Set(incoming.map(m => m.id));
+      const localToKeep = prev.filter(m => !incomingIds.has(m.id));
+      const merged = [...incoming, ...localToKeep];
+      merged.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      
+      if (merged.length === prev.length && merged.every((m, i) => m.id === prev[i].id)) {
+        return prev;
+      }
+      return merged;
+    });
+  }, [article.id, article.brainstormMessages, article.suggestions, article.materials, article.title, article.content, article.status]);
   const [isSaving, setIsSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [pendingBackup, setPendingBackup] = useState<DraftBackup | null>(null);

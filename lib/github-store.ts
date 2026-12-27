@@ -777,7 +777,7 @@ export async function getEllisData(config: KinConfig, draftId: string): Promise<
   const path = await getEllisDataPath(config, draftId);
   
   try {
-    const response = await githubFetch(config, path);
+    const response = await githubFetch(config, path, { bustCache: true });
     
     if (response.status === 404) {
       return { messages: [], suggestions: [], materials: [] };
@@ -813,17 +813,20 @@ export async function getEllisData(config: KinConfig, draftId: string): Promise<
   }
 }
 
+const MAX_ELLIS_DATA_RETRIES = 3;
+
 export async function saveEllisData(
   config: KinConfig,
   draftId: string,
-  data: EllisData
+  data: EllisData,
+  retryCount = 0
 ): Promise<boolean> {
   const path = await getEllisDataPath(config, draftId);
   const content = JSON.stringify(data, null, 2);
   
   try {
     let sha: string | undefined;
-    const existingResponse = await githubFetch(config, path);
+    const existingResponse = await githubFetch(config, path, { bustCache: true });
     if (existingResponse.ok) {
       const existing = await existingResponse.json();
       sha = existing.sha;
@@ -840,8 +843,13 @@ export async function saveEllisData(
     });
     
     if (response.status === 409) {
-      console.log('SHA conflict on Ellis data, retrying...');
-      return saveEllisData(config, draftId, data);
+      if (retryCount >= MAX_ELLIS_DATA_RETRIES - 1) {
+        console.error(`SHA conflict on Ellis data persisted after ${MAX_ELLIS_DATA_RETRIES} retries`);
+        return false;
+      }
+      console.log(`SHA conflict on Ellis data, retrying with fresh SHA (attempt ${retryCount + 2}/${MAX_ELLIS_DATA_RETRIES})...`);
+      await sleep(100 * (retryCount + 1));
+      return saveEllisData(config, draftId, data, retryCount + 1);
     }
     
     if (!response.ok) {
