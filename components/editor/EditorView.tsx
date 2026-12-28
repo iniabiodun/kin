@@ -32,7 +32,7 @@ import {
   listVersions,
   getVersion,
   saveVersion,
-  promoteVersion,
+  updateVersion,
   refreshVersions,
   type Draft,
   type BrainstormMessage,
@@ -40,7 +40,6 @@ import {
   type Material,
   type DraftBackup,
   type DraftVersion,
-  type DraftVersionWithContent,
 } from '@/lib/github-store';
 import { streamKin, cues } from '@/lib/browser-llm';
 import { askKinCues } from '@/lib/sounds';
@@ -102,11 +101,9 @@ export function EditorView({ article }: EditorViewProps) {
   const [currentVersionId, setCurrentVersionId] = useState<string | null>(
     searchParams.get('version')
   );
-  const [viewingVersion, setViewingVersion] = useState<DraftVersionWithContent | null>(null);
   const [isSavingVersion, setIsSavingVersion] = useState(false);
-  const [isPromotingVersion, setIsPromotingVersion] = useState(false);
   
-  // Track original draft content when viewing a version
+  // Track original draft content for switching back
   const originalDraftRef = useRef({ title: article.title, content: article.content || '' });
   const [messages, setMessages] = useState(article.brainstormMessages);
   const [suggestions, setSuggestions] = useState(article.suggestions);
@@ -285,20 +282,18 @@ export function EditorView({ article }: EditorViewProps) {
 
     if (!currentVersionId) {
       // Switch back to current draft
-      setViewingVersion(null);
       setTitle(originalDraftRef.current.title);
       setContent(originalDraftRef.current.content);
       return;
     }
 
-    // Store current draft content before switching
-    if (!viewingVersion) {
+    // Store current draft content before switching (only if switching from current)
+    if (!currentVersionId) {
       originalDraftRef.current = { title, content };
     }
 
     getVersion(config, article.id, currentVersionId).then(version => {
       if (version) {
-        setViewingVersion(version);
         setTitle(version.title);
         setContent(version.content);
       }
@@ -319,7 +314,7 @@ export function EditorView({ article }: EditorViewProps) {
     }
   }, [currentVersionId, pathname, router, searchParams]);
 
-  // Handle saving a new version
+  // Handle saving a new version (snapshot of current editor content)
   const handleSaveVersion = useCallback(async (label: string) => {
     const config = getConfig();
     if (!config) return;
@@ -329,8 +324,8 @@ export function EditorView({ article }: EditorViewProps) {
       const saved = await saveVersion(config, article.id, {
         label,
         author: 'Ini',
-        title: originalDraftRef.current.title,
-        content: originalDraftRef.current.content,
+        title,
+        content,
       });
       if (saved) {
         const updated = await listVersions(config, article.id, { bustCache: true });
@@ -339,35 +334,17 @@ export function EditorView({ article }: EditorViewProps) {
     } finally {
       setIsSavingVersion(false);
     }
-  }, [article.id]);
-
-  // Handle promoting a version to current
-  const handlePromoteVersion = useCallback(async () => {
-    const config = getConfig();
-    if (!config || !currentVersionId || !viewingVersion) return;
-
-    setIsPromotingVersion(true);
-    try {
-      const result = await promoteVersion(config, article.id, currentVersionId, 'Ini');
-      if (result.success) {
-        // Update original draft ref with the promoted content
-        originalDraftRef.current = { title: viewingVersion.title, content: viewingVersion.content };
-        // Switch back to current draft view
-        setCurrentVersionId(null);
-        setViewingVersion(null);
-        // Refresh versions list
-        const updated = await listVersions(config, article.id, { bustCache: true });
-        setVersions(updated);
-      }
-    } finally {
-      setIsPromotingVersion(false);
-    }
-  }, [article.id, currentVersionId, viewingVersion]);
+  }, [article.id, title, content]);
 
   // Handle selecting a version
   const handleSelectVersion = useCallback((versionId: string | null) => {
+    // Store current content before switching
+    if (!currentVersionId) {
+      // Switching away from Current - store it
+      originalDraftRef.current = { title, content };
+    }
     setCurrentVersionId(versionId);
-  }, []);
+  }, [currentVersionId, title, content]);
 
   useEffect(() => {
     const backup = getDraftBackup(article.id);
@@ -499,6 +476,20 @@ export function EditorView({ article }: EditorViewProps) {
     setIsSaving(true);
     setSaveFailed(false);
     try {
+      // If viewing a version, save to version file instead
+      if (currentVersionId) {
+        const result = await updateVersion(config, article.id, currentVersionId, {
+          title: updates.title,
+          content: updates.content,
+        });
+        if (result === null) {
+          setSaveFailed(true);
+          return false;
+        }
+        return true;
+      }
+      
+      // Otherwise save to current draft
       const result = await updateDraft(config, article.id, updates);
       if (result === null) {
         setSaveFailed(true);
@@ -513,30 +504,34 @@ export function EditorView({ article }: EditorViewProps) {
     } finally {
       setIsSaving(false);
     }
-  }, [article.id]);
+  }, [article.id, currentVersionId]);
 
   const handleContentChange = useCallback((newContent: string) => {
     setContent(newContent);
-    scheduleBackup();
+    if (!currentVersionId) {
+      scheduleBackup();
+    }
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
     saveTimeoutRef.current = setTimeout(() => {
       saveArticle({ content: newContent });
     }, 1000);
-  }, [saveArticle, scheduleBackup]);
+  }, [saveArticle, scheduleBackup, currentVersionId]);
 
-  const handleTitleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleTitleChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const newTitle = e.target.value;
     setTitle(newTitle);
-    scheduleBackup();
+    if (!currentVersionId) {
+      scheduleBackup();
+    }
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
     saveTimeoutRef.current = setTimeout(() => {
       saveArticle({ title: newTitle });
     }, 500);
-  }, [saveArticle, scheduleBackup]);
+  }, [saveArticle, scheduleBackup, currentVersionId]);
 
   const handleStatusChange = useCallback((newStatus: string) => {
     setStatus(newStatus as Draft['status']);
@@ -898,17 +893,6 @@ export function EditorView({ article }: EditorViewProps) {
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <VersionSwitcher
-                  articleId={article.id}
-                  versions={versions}
-                  currentVersionId={currentVersionId}
-                  viewingVersion={viewingVersion}
-                  onSaveVersion={handleSaveVersion}
-                  onSelectVersion={handleSelectVersion}
-                  onMakeCurrent={handlePromoteVersion}
-                  isSaving={isSavingVersion}
-                  isPromoting={isPromotingVersion}
-                />
                 <button
                   onClick={() => setShowSpread(true)}
                   className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs transition-colors"
@@ -921,10 +905,10 @@ export function EditorView({ article }: EditorViewProps) {
                   <BookOpen className="w-3.5 h-3.5" />
                   Read it back
                 </button>
-                {isSaving && !viewingVersion && (
+                {isSaving && (
                   <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
                 )}
-                {saveFailed && !isSaving && !viewingVersion && (
+                {saveFailed && !isSaving && (
                   <span className="flex items-center gap-2 text-xs flex-shrink-0">
                     <span style={{ color: 'var(--kin-ink-warn, #b45309)' }}>Save failed</span>
                     <button
@@ -977,45 +961,33 @@ export function EditorView({ article }: EditorViewProps) {
                 </div>
               </div>
             )}
-            {viewingVersion && (
-              <div className="kin-version-banner">
-                <div className="kin-version-banner__content">
-                  <span className="kin-version-banner__label">
-                    Viewing version: <strong>{viewingVersion.label}</strong>
-                  </span>
-                  <span className="kin-version-banner__meta">
-                    {viewingVersion.author} · {formatDate(viewingVersion.createdAt)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="kin-version-banner__back"
-                  onClick={() => handleSelectVersion(null)}
-                >
-                  Back to current
-                </button>
-              </div>
-            )}
             <div className="kin-editor-card">
               <div className="panel p-6 sm:p-8">
+                <div className="mb-5">
+                  <VersionSwitcher
+                    versions={versions}
+                    currentVersionId={currentVersionId}
+                    onSaveVersion={handleSaveVersion}
+                    onSelectVersion={handleSelectVersion}
+                    isSaving={isSavingVersion}
+                  />
+                </div>
                 <textarea
                   rows={1}
                   value={title}
-                  onChange={(e) => !viewingVersion && handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+                  onChange={handleTitleChange}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
                   placeholder="Title"
                   aria-label="Title"
                   className="kin-title w-full border-none bg-transparent mb-6"
-                  readOnly={!!viewingVersion}
                 />
 
                 <Editor
                   content={content}
-                  onChange={viewingVersion ? () => {} : handleContentChange}
+                  onChange={handleContentChange}
                   onSelectionChange={handleSelectionChange}
                   pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
                   articleId={article.id}
-                  editable={!viewingVersion}
                 />
               </div>
             </div>

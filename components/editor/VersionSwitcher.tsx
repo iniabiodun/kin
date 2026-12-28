@@ -1,240 +1,167 @@
 'use client';
 
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { History, ChevronDown, Check } from 'lucide-react';
+import { Layers, ChevronDown, Check } from 'lucide-react';
 import { Popover } from '@/components/ui/popover-clean';
-import { Button } from '@/components/ui/button-clean';
-import type { DraftVersion, DraftVersionWithContent } from '@/lib/github-store';
+import type { DraftVersion } from '@/lib/github-store';
 
 interface VersionSwitcherProps {
-  articleId: string;
   versions: DraftVersion[];
   currentVersionId: string | null;
-  viewingVersion: DraftVersionWithContent | null;
   onSaveVersion: (label: string) => Promise<void>;
   onSelectVersion: (versionId: string | null) => void;
-  onMakeCurrent: () => Promise<void>;
   isSaving?: boolean;
-  isPromoting?: boolean;
 }
 
 export function VersionSwitcher({
   versions,
   currentVersionId,
-  viewingVersion,
   onSaveVersion,
   onSelectVersion,
-  onMakeCurrent,
   isSaving = false,
-  isPromoting = false,
 }: VersionSwitcherProps) {
   const [open, setOpen] = useState(false);
-  const [showSaveInput, setShowSaveInput] = useState(false);
-  const [saveLabel, setSaveLabel] = useState('');
+  const [showNewInput, setShowNewInput] = useState(false);
+  const [newLabel, setNewLabel] = useState('');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (showSaveInput && inputRef.current) {
+    if (showNewInput && inputRef.current) {
       inputRef.current.focus();
     }
-  }, [showSaveInput]);
+  }, [showNewInput]);
 
-  const handleSave = useCallback(async () => {
-    if (!saveLabel.trim()) return;
-    await onSaveVersion(saveLabel.trim());
-    setSaveLabel('');
-    setShowSaveInput(false);
-  }, [saveLabel, onSaveVersion]);
+  const handleCreate = useCallback(async () => {
+    if (!newLabel.trim()) return;
+    await onSaveVersion(newLabel.trim());
+    setNewLabel('');
+    setShowNewInput(false);
+  }, [newLabel, onSaveVersion]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      handleSave();
+      handleCreate();
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      setShowSaveInput(false);
-      setSaveLabel('');
+      setShowNewInput(false);
+      setNewLabel('');
     }
-  }, [handleSave]);
+  }, [handleCreate]);
 
-  const formatDate = (date: Date) => {
-    const now = new Date();
-    const diff = now.getTime() - date.getTime();
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    
-    if (days === 0) {
-      return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    } else if (days === 1) {
-      return 'Yesterday';
-    } else if (days < 7) {
-      return date.toLocaleDateString('en-GB', { weekday: 'short' });
-    }
-    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  };
-
-  const isViewingVersion = viewingVersion !== null;
-  const hasVersions = versions.length > 0;
+  const activeLabel = currentVersionId 
+    ? versions.find(v => v.id === currentVersionId)?.label || 'Version'
+    : 'Current';
 
   return (
-    <div className="kin-version-switcher">
+    <div className="kin-versions">
       <button
         ref={triggerRef}
         type="button"
-        className="kin-version-switcher__trigger"
+        className="kin-versions__trigger"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        aria-haspopup="dialog"
+        aria-haspopup="listbox"
       >
-        <History className="w-3.5 h-3.5" />
-        {isViewingVersion ? (
-          <span className="kin-version-switcher__label">
-            {viewingVersion.label}
-          </span>
-        ) : hasVersions ? (
-          <span className="kin-version-switcher__label">
-            {versions.length} {versions.length === 1 ? 'version' : 'versions'}
-          </span>
-        ) : (
-          <span className="kin-version-switcher__label">Versions</span>
-        )}
-        <ChevronDown className="w-3 h-3" style={{ opacity: 0.5 }} />
+        <Layers className="w-3.5 h-3.5" />
+        <span className="kin-versions__label">{activeLabel}</span>
+        <ChevronDown className="w-3 h-3 kin-versions__chevron" />
       </button>
-
-      {isViewingVersion && (
-        <span className="kin-version-switcher__badge">
-          Viewing version
-        </span>
-      )}
 
       <Popover
         open={open}
         onClose={() => {
           setOpen(false);
-          setShowSaveInput(false);
-          setSaveLabel('');
+          setShowNewInput(false);
+          setNewLabel('');
         }}
         anchor={triggerRef as React.RefObject<HTMLElement>}
         side="bottom"
         align="start"
-        width={280}
+        width={200}
       >
-        <div className="kin-version-switcher__menu">
-          {showSaveInput ? (
-            <div className="kin-version-switcher__save-form">
+        <div className="kin-versions__menu" role="listbox">
+          {showNewInput ? (
+            <div className="kin-versions__new-form">
               <input
                 ref={inputRef}
                 type="text"
-                value={saveLabel}
-                onChange={(e) => setSaveLabel(e.target.value)}
+                value={newLabel}
+                onChange={(e) => setNewLabel(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Version name"
-                className="kin-version-switcher__input"
+                className="kin-versions__input"
                 disabled={isSaving}
               />
-              <div className="kin-version-switcher__save-actions">
-                <Button
+              <div className="kin-versions__new-actions">
+                <button
                   type="button"
-                  variant="ghost"
-                  size="sm"
+                  className="kin-versions__cancel"
                   onClick={() => {
-                    setShowSaveInput(false);
-                    setSaveLabel('');
+                    setShowNewInput(false);
+                    setNewLabel('');
                   }}
                   disabled={isSaving}
                 >
                   Cancel
-                </Button>
-                <Button
+                </button>
+                <button
                   type="button"
-                  size="sm"
-                  onClick={handleSave}
-                  disabled={!saveLabel.trim() || isSaving}
-                  loading={isSaving}
+                  className="kin-versions__create"
+                  onClick={handleCreate}
+                  disabled={!newLabel.trim() || isSaving}
                 >
-                  Save
-                </Button>
+                  {isSaving ? 'Saving…' : 'Create'}
+                </button>
               </div>
             </div>
           ) : (
             <>
               <button
                 type="button"
-                className="kin-version-switcher__item kin-version-switcher__item--action"
-                onClick={() => setShowSaveInput(true)}
+                role="option"
+                aria-selected={!currentVersionId}
+                className="kin-versions__item"
+                onClick={() => {
+                  onSelectVersion(null);
+                  setOpen(false);
+                }}
               >
-                Save version
+                <span className="kin-versions__item-label">Current</span>
+                {!currentVersionId && <Check className="w-4 h-4" />}
               </button>
 
-              {hasVersions && (
-                <>
-                  <div className="kin-version-switcher__divider" />
-                  
-                  <button
-                    type="button"
-                    className={`kin-version-switcher__item${!currentVersionId ? ' is-selected' : ''}`}
-                    onClick={() => {
-                      onSelectVersion(null);
-                      setOpen(false);
-                    }}
-                  >
-                    <span className="kin-version-switcher__item-main">
-                      <span className="kin-version-switcher__item-label">Current draft</span>
-                    </span>
-                    {!currentVersionId && (
-                      <Check className="w-3.5 h-3.5" style={{ color: 'var(--kin-ink)' }} />
-                    )}
-                  </button>
+              {versions.map((version) => (
+                <button
+                  key={version.id}
+                  type="button"
+                  role="option"
+                  aria-selected={currentVersionId === version.id}
+                  className="kin-versions__item"
+                  onClick={() => {
+                    onSelectVersion(version.id);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="kin-versions__item-label">{version.label}</span>
+                  {currentVersionId === version.id && <Check className="w-4 h-4" />}
+                </button>
+              ))}
 
-                  {versions.map((version) => (
-                    <button
-                      key={version.id}
-                      type="button"
-                      className={`kin-version-switcher__item${currentVersionId === version.id ? ' is-selected' : ''}`}
-                      onClick={() => {
-                        onSelectVersion(version.id);
-                        setOpen(false);
-                      }}
-                    >
-                      <span className="kin-version-switcher__item-main">
-                        <span className="kin-version-switcher__item-label">{version.label}</span>
-                        <span className="kin-version-switcher__item-meta">
-                          {version.author} · {formatDate(version.createdAt)}
-                        </span>
-                      </span>
-                      {currentVersionId === version.id && (
-                        <Check className="w-3.5 h-3.5" style={{ color: 'var(--kin-ink)' }} />
-                      )}
-                    </button>
-                  ))}
-                </>
-              )}
-
-              {isViewingVersion && (
-                <>
-                  <div className="kin-version-switcher__divider" />
-                  <div className="kin-version-switcher__promote">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={async () => {
-                        await onMakeCurrent();
-                        setOpen(false);
-                      }}
-                      loading={isPromoting}
-                      disabled={isPromoting}
-                    >
-                      Make current
-                    </Button>
-                  </div>
-                </>
-              )}
+              <button
+                type="button"
+                className="kin-versions__item kin-versions__item--new"
+                onClick={() => setShowNewInput(true)}
+              >
+                New version…
+              </button>
             </>
           )}
         </div>
       </Popover>
 
-      <style href="kin-version-switcher" precedence="default">
+      <style href="kin-versions" precedence="default">
         {css}
       </style>
     </div>
@@ -242,163 +169,167 @@ export function VersionSwitcher({
 }
 
 const css = /* css */ `
-.kin-version-switcher {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.kin-versions {
+  display: inline-flex;
 }
 
-.kin-version-switcher__trigger {
-  display: flex;
+.kin-versions__trigger {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border: none;
+  gap: 5px;
+  padding: 5px 8px 5px 7px;
+  border: 1px solid var(--kin-line);
   border-radius: var(--kin-radius);
-  background: transparent;
-  color: var(--kin-ink-soft);
+  background: var(--kin-cotton);
+  color: var(--kin-ink);
   font-family: var(--font-sans);
   font-size: 12px;
+  font-weight: 450;
   line-height: 1;
   cursor: pointer;
-  transition: background-color 0.1s ease, color 0.1s ease;
+  transition: border-color 0.1s ease, background-color 0.1s ease;
 }
 
-.kin-version-switcher__trigger:hover {
-  background: rgba(38, 37, 30, 0.04);
-  color: var(--kin-ink);
+.kin-versions__trigger:hover {
+  border-color: var(--kin-ink-soft);
+  background: var(--kin-panel);
 }
 
-.kin-version-switcher__label {
-  max-width: 120px;
+.kin-versions__label {
+  max-width: 100px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.kin-version-switcher__badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 6px;
-  border-radius: var(--kin-radius);
-  background: rgba(38, 37, 30, 0.08);
-  color: var(--kin-ink);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1.4;
+.kin-versions__chevron {
+  opacity: 0.5;
+  margin-left: 1px;
 }
 
-.kin-version-switcher__menu {
+.kin-versions__menu {
   display: flex;
   flex-direction: column;
   margin: -14px;
-  padding: 6px;
+  padding: 4px;
 }
 
-.kin-version-switcher__item {
+.kin-versions__item {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 7px 10px;
   border: none;
-  border-radius: var(--kin-radius);
+  border-radius: 3px;
   background: transparent;
   color: var(--kin-ink);
   font-family: var(--font-sans);
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.3;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.1s ease;
 }
 
-.kin-version-switcher__item:hover {
-  background: rgba(38, 37, 30, 0.04);
+.kin-versions__item:hover {
+  background: rgba(38, 37, 30, 0.05);
 }
 
-.kin-version-switcher__item.is-selected {
-  background: rgba(38, 37, 30, 0.04);
+.kin-versions__item[aria-selected="true"] {
+  background: rgba(38, 37, 30, 0.05);
 }
 
-.kin-version-switcher__item--action {
+.kin-versions__item-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kin-versions__item--new {
   color: var(--kin-ink-soft);
+  margin-top: 2px;
+  border-top: 1px solid var(--kin-line);
+  border-radius: 0 0 3px 3px;
+  padding-top: 9px;
 }
 
-.kin-version-switcher__item--action:hover {
+.kin-versions__item--new:hover {
   color: var(--kin-ink);
 }
 
-.kin-version-switcher__item-main {
+.kin-versions__new-form {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.kin-version-switcher__item-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kin-version-switcher__item-meta {
-  font-size: 11px;
-  color: var(--kin-ink-soft);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kin-version-switcher__divider {
-  height: 1px;
-  margin: 4px 0;
-  background: var(--kin-line);
-}
-
-.kin-version-switcher__save-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 2px;
 }
 
-.kin-version-switcher__input {
+.kin-versions__input {
   width: 100%;
-  padding: 8px 10px;
+  padding: 7px 9px;
   border: 1px solid var(--kin-line);
   border-radius: var(--kin-radius);
   background: var(--kin-cotton);
   color: var(--kin-ink);
   font-family: var(--font-sans);
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.3;
   outline: none;
   transition: border-color 0.1s ease;
 }
 
-.kin-version-switcher__input:focus {
+.kin-versions__input:focus {
   border-color: var(--kin-ink-soft);
 }
 
-.kin-version-switcher__input::placeholder {
+.kin-versions__input::placeholder {
   color: var(--kin-ink-soft);
 }
 
-.kin-version-switcher__save-actions {
+.kin-versions__new-actions {
   display: flex;
   justify-content: flex-end;
   gap: 6px;
 }
 
-.kin-version-switcher__promote {
-  padding: 4px 2px 2px;
+.kin-versions__cancel,
+.kin-versions__create {
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--kin-radius);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.1s ease, opacity 0.1s ease;
 }
 
-.kin-version-switcher__promote .ui-buttonc {
-  width: 100%;
+.kin-versions__cancel {
+  background: transparent;
+  color: var(--kin-ink-soft);
+}
+
+.kin-versions__cancel:hover:not(:disabled) {
+  color: var(--kin-ink);
+}
+
+.kin-versions__create {
+  background: var(--kin-ink);
+  color: var(--kin-cotton);
+}
+
+.kin-versions__create:hover:not(:disabled) {
+  background: var(--taste-ink-hover);
+}
+
+.kin-versions__cancel:disabled,
+.kin-versions__create:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 `;

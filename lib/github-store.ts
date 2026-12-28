@@ -1630,6 +1630,81 @@ export async function saveVersion(
   }
 }
 
+const MAX_VERSION_UPDATE_RETRIES = 3;
+
+/**
+ * Update an existing version's content.
+ * Used when editing a version directly in the editor.
+ */
+export async function updateVersion(
+  config: KinConfig,
+  articleId: string,
+  versionId: string,
+  updates: { title?: string; content?: string },
+  retryCount = 0
+): Promise<DraftVersionWithContent | null> {
+  const contentPath = `.kin/${articleId}/versions/${versionId}.md`;
+
+  try {
+    // Get existing version
+    const response = await githubFetch(config, contentPath, { bustCache: retryCount > 0 });
+    if (!response.ok) {
+      console.error('Failed to get version for update:', response.status);
+      return null;
+    }
+
+    const fileData = await response.json();
+    const existingMarkdown = decodeBase64Content(fileData.content);
+    const existing = parseVersionMarkdown(existingMarkdown);
+    if (!existing) {
+      console.error('Failed to parse existing version');
+      return null;
+    }
+
+    // Apply updates
+    const updated: DraftVersionWithContent = {
+      ...existing,
+      title: updates.title !== undefined ? updates.title : existing.title,
+      content: updates.content !== undefined ? updates.content : existing.content,
+    };
+
+    // Save updated content
+    const newMarkdown = versionToMarkdown(updated);
+    const updateResponse = await githubFetch(config, contentPath, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Update version: ${updated.label}`,
+        content: btoa(unescape(encodeURIComponent(newMarkdown))),
+        sha: fileData.sha,
+      }),
+    });
+
+    if (updateResponse.status === 409) {
+      if (retryCount >= MAX_VERSION_UPDATE_RETRIES - 1) {
+        console.error(`SHA conflict persisted after ${MAX_VERSION_UPDATE_RETRIES} retries`);
+        return null;
+      }
+      console.log(`SHA conflict, retrying (attempt ${retryCount + 2}/${MAX_VERSION_UPDATE_RETRIES})...`);
+      await new Promise(r => setTimeout(r, 100 * (retryCount + 1)));
+      return updateVersion(config, articleId, versionId, updates, retryCount + 1);
+    }
+
+    if (!updateResponse.ok) {
+      console.error('Failed to update version:', await updateResponse.json());
+      return null;
+    }
+
+    const result = await updateResponse.json();
+    updateSha(contentPath, result.content.sha);
+
+    return updated;
+  } catch (error) {
+    console.error('Failed to update version:', error);
+    return null;
+  }
+}
+
 /**
  * Promote a saved version to become the current draft.
  * Automatically snapshots the current draft as a version first so nothing is lost.

@@ -386,10 +386,10 @@ await saveFile(indexPath, JSON.stringify(index, null, 2), 'Update versions index
 ### How Ini Sees Versions
 
 In the Kin editor, Ini can:
-- See all versions in the version switcher dropdown
-- View any version (shows author and timestamp)
-- Switch back to the current draft
-- "Make current" to promote a version (auto-snapshots the current draft first, so nothing is lost)
+- Use the version switcher (Layers icon + chevron) at the top of the editor
+- Switch between "Current" (the main draft) and any saved versions
+- Edit any version directly—changes save to that version's file
+- Create new versions from the "New version…" option
 
 ### Recognized Bot Authors
 
