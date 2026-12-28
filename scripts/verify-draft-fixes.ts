@@ -320,6 +320,196 @@ test('getDraftBackup returns null for non-existent backup', () => {
   assert(result === null, 'Should return null for non-existent backup');
 });
 
+console.log('\n=== CommentThread Hydration Tests ===\n');
+
+interface ThreadMessage {
+  id: string;
+  author: { name: string; assistant?: boolean };
+  createdAt: Date | number;
+  text: string;
+  quote?: string;
+}
+
+// Simulate the CommentThread merging logic for hydration
+function mergeMessages(prev: ThreadMessage[], incoming: ThreadMessage[]): ThreadMessage[] {
+  const STREAM_ID = "kin-streaming-reply";
+  
+  if (incoming.length === 0) return prev;
+  
+  const incomingIds = new Set(incoming.map((m) => m.id));
+  
+  // Filter local messages: keep streaming replies and optimistic sends not yet in incoming
+  const localToKeep = prev.filter((m) => {
+    // Always keep the streaming reply if present
+    if (m.id === STREAM_ID) return true;
+    // Keep local optimistic messages (m-...) not yet in incoming
+    if (m.id.startsWith("m-") && !incomingIds.has(m.id)) {
+      // But check for duplicates by text/author similarity around the same time
+      const isDuplicate = incoming.some(
+        (inc) =>
+          inc.text === m.text &&
+          inc.author.name === m.author.name &&
+          Math.abs(+inc.createdAt - +m.createdAt) < 60_000,
+      );
+      return !isDuplicate;
+    }
+    // Don't keep anything else that's already in incoming
+    return false;
+  });
+  
+  // Merge incoming with local-to-keep
+  const merged = [...incoming, ...localToKeep];
+  merged.sort((a, b) => +a.createdAt - +b.createdAt);
+  
+  return merged;
+}
+
+test('hydration from empty to populated includes all incoming messages', () => {
+  const prev: ThreadMessage[] = [];
+  const incoming: ThreadMessage[] = [
+    { id: 'msg-1', author: { name: 'Ini' }, createdAt: Date.now() - 2000, text: 'Hello' },
+    { id: 'msg-2', author: { name: 'Kin', assistant: true }, createdAt: Date.now() - 1000, text: 'Hi there!' },
+  ];
+  
+  const merged = mergeMessages(prev, incoming);
+  
+  assert(merged.length === 2, `Should have 2 messages, got ${merged.length}`);
+  assert(merged[0].id === 'msg-1', 'First message should be msg-1');
+  assert(merged[1].id === 'msg-2', 'Second message should be msg-2');
+});
+
+test('hydration preserves streaming reply in progress', () => {
+  const prev: ThreadMessage[] = [
+    { id: 'msg-1', author: { name: 'Ini' }, createdAt: Date.now() - 2000, text: 'Hello' },
+    { id: 'kin-streaming-reply', author: { name: 'Kin', assistant: true }, createdAt: Date.now(), text: 'I am still typing...' },
+  ];
+  const incoming: ThreadMessage[] = [
+    { id: 'msg-1', author: { name: 'Ini' }, createdAt: Date.now() - 2000, text: 'Hello' },
+  ];
+  
+  const merged = mergeMessages(prev, incoming);
+  
+  assert(merged.length === 2, `Should have 2 messages (including streaming), got ${merged.length}`);
+  assert(merged.some(m => m.id === 'kin-streaming-reply'), 'Streaming reply should be preserved');
+});
+
+test('hydration does not duplicate optimistic message when persisted version arrives', () => {
+  const now = Date.now();
+  const prev: ThreadMessage[] = [
+    { id: 'm-12345', author: { name: 'Ini' }, createdAt: now - 100, text: 'My message' },
+  ];
+  const incoming: ThreadMessage[] = [
+    { id: 'persisted-msg-abc', author: { name: 'Ini' }, createdAt: now - 50, text: 'My message' },
+  ];
+  
+  const merged = mergeMessages(prev, incoming);
+  
+  assert(merged.length === 1, `Should have 1 message (deduplicated), got ${merged.length}`);
+  assert(merged[0].id === 'persisted-msg-abc', 'Should keep persisted version');
+});
+
+test('hydration keeps different optimistic messages', () => {
+  const now = Date.now();
+  const prev: ThreadMessage[] = [
+    { id: 'm-12345', author: { name: 'Ini' }, createdAt: now - 100, text: 'First message' },
+    { id: 'm-67890', author: { name: 'Ini' }, createdAt: now, text: 'Second message just sent' },
+  ];
+  const incoming: ThreadMessage[] = [
+    { id: 'persisted-1', author: { name: 'Ini' }, createdAt: now - 100, text: 'First message' },
+    { id: 'persisted-2', author: { name: 'Kin', assistant: true }, createdAt: now - 50, text: 'Reply to first' },
+  ];
+  
+  const merged = mergeMessages(prev, incoming);
+  
+  // Should have: persisted-1, persisted-2, m-67890 (new optimistic not yet persisted)
+  assert(merged.length === 3, `Should have 3 messages, got ${merged.length}`);
+  assert(merged.some(m => m.id === 'm-67890'), 'Should keep the new optimistic message');
+  assert(!merged.some(m => m.id === 'm-12345'), 'Should NOT keep duplicate optimistic message');
+});
+
+console.log('\n=== Kin Signoff Tests ===\n');
+
+function withKinSignoff(content: string): string {
+  const trimmed = content.trimEnd();
+  if (/(?:—|-)\s*K\.?\s*$/u.test(trimmed)) return trimmed;
+  return `${trimmed} — K.`;
+}
+
+interface BrainstormMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'ellis-bot';
+  author?: string;
+  content: string;
+  createdAt: string;
+  quotedText?: string;
+}
+
+function toThreadText(m: BrainstormMessage): string {
+  const fromBot = m.role === 'assistant' || m.role === 'ellis-bot';
+  const isKin = fromBot && (!m.author || m.author === 'Kin');
+  
+  // Only add "— K." signoff for Kin messages, not other bots like Claude or Kit
+  return fromBot && isKin ? withKinSignoff(m.content) : m.content;
+}
+
+test('withKinSignoff adds signoff to plain message', () => {
+  const result = withKinSignoff('Hello there');
+  assert(result === 'Hello there — K.', `Should add signoff, got: "${result}"`);
+});
+
+test('withKinSignoff does not duplicate existing signoff', () => {
+  const result = withKinSignoff('Already signed — K.');
+  assert(result === 'Already signed — K.', `Should not duplicate, got: "${result}"`);
+});
+
+test('toThreadText adds signoff for Kin messages', () => {
+  const msg: BrainstormMessage = { 
+    id: '1', role: 'assistant', content: 'Kin says hello', 
+    createdAt: new Date().toISOString() 
+  };
+  const result = toThreadText(msg);
+  assert(result.endsWith('— K.'), `Kin message should have signoff, got: "${result}"`);
+});
+
+test('toThreadText adds signoff when author is explicitly Kin', () => {
+  const msg: BrainstormMessage = { 
+    id: '1', role: 'assistant', author: 'Kin', content: 'Kin says hello', 
+    createdAt: new Date().toISOString() 
+  };
+  const result = toThreadText(msg);
+  assert(result.endsWith('— K.'), `Kin message should have signoff, got: "${result}"`);
+});
+
+test('toThreadText does NOT add signoff for Claude messages', () => {
+  const msg: BrainstormMessage = { 
+    id: '1', role: 'assistant', author: 'Claude', content: 'Claude says hello', 
+    createdAt: new Date().toISOString() 
+  };
+  const result = toThreadText(msg);
+  assert(!result.endsWith('— K.'), `Claude message should NOT have Kin signoff, got: "${result}"`);
+  assert(result === 'Claude says hello', `Claude message should be unchanged, got: "${result}"`);
+});
+
+test('toThreadText does NOT add signoff for Kit messages', () => {
+  const msg: BrainstormMessage = { 
+    id: '1', role: 'assistant', author: 'Kit', content: 'Kit says hello', 
+    createdAt: new Date().toISOString() 
+  };
+  const result = toThreadText(msg);
+  assert(!result.endsWith('— K.'), `Kit message should NOT have Kin signoff, got: "${result}"`);
+  assert(result === 'Kit says hello', `Kit message should be unchanged, got: "${result}"`);
+});
+
+test('toThreadText does NOT add signoff for user messages', () => {
+  const msg: BrainstormMessage = { 
+    id: '1', role: 'user', content: 'User says hello', 
+    createdAt: new Date().toISOString() 
+  };
+  const result = toThreadText(msg);
+  assert(!result.endsWith('— K.'), `User message should NOT have signoff, got: "${result}"`);
+  assert(result === 'User says hello', `User message should be unchanged, got: "${result}"`);
+});
+
 console.log('\n=== Summary ===\n');
 console.log(`Passed: ${passed}`);
 console.log(`Failed: ${failed}`);

@@ -139,6 +139,55 @@ function EditorContent() {
     loadArticle(id, !!cached);
   }, [id, router, loadArticle]);
 
+  // Refresh Ellis data when the tab becomes visible or window gains focus
+  // Throttled to at most once every 10 seconds to avoid excessive API calls
+  useEffect(() => {
+    if (!id) return;
+
+    let lastRefresh = 0;
+    const THROTTLE_MS = 10_000; // 10 seconds
+
+    const refreshEllisData = async () => {
+      const now = Date.now();
+      if (now - lastRefresh < THROTTLE_MS) return;
+      
+      const config = getConfig();
+      if (!config) return;
+
+      lastRefresh = now;
+      
+      try {
+        const ellisData = await getEllisData(config, id);
+        setArticle(prev => prev ? {
+          ...prev,
+          brainstormMessages: ellisData.messages,
+          suggestions: ellisData.suggestions,
+          materials: ellisData.materials,
+        } : null);
+      } catch {
+        // Silently ignore refresh errors - the cached data remains valid
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshEllisData();
+      }
+    };
+
+    const handleFocus = () => {
+      void refreshEllisData();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [id]);
+
   if (loadingState === 'initializing') {
     return <LoadingScreen message="Loading..." />;
   }
