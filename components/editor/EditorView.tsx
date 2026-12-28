@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { slideNavigate } from '@/components/PageSlide';
 import Link from 'next/link';
 import { 
@@ -13,6 +13,7 @@ import { EllisSidebar, type EllisResult, type EllisTab, type SendMessageOptions 
 import { AskKinFloat } from './AskKinFloat';
 import { MaterialsPanel } from './MaterialsPanel';
 import { VariantSwitcher } from './VariantSwitcher';
+import { VersionSwitcher } from './VersionSwitcher';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SubtleNumber } from '@/components/ui/SubtleNumber';
 import { ReadItBack } from './ReadItBack';
@@ -28,11 +29,18 @@ import {
   getDraftBackup,
   clearDraftBackup,
   hasUnsavedBackup,
+  listVersions,
+  getVersion,
+  saveVersion,
+  promoteVersion,
+  refreshVersions,
   type Draft,
   type BrainstormMessage,
   type Suggestion,
   type Material,
   type DraftBackup,
+  type DraftVersion,
+  type DraftVersionWithContent,
 } from '@/lib/github-store';
 import { streamKin, cues } from '@/lib/browser-llm';
 import { askKinCues } from '@/lib/sounds';
@@ -83,10 +91,23 @@ function useReducedMotion(): boolean {
 export function EditorView({ article }: EditorViewProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { value: structure, setVariant: setStructure } = useStructureVariant();
   const [title, setTitle] = useState(article.title);
   const [content, setContent] = useState(article.content || '');
   const [status, setStatus] = useState(article.status);
+  
+  // Version state
+  const [versions, setVersions] = useState<DraftVersion[]>([]);
+  const [currentVersionId, setCurrentVersionId] = useState<string | null>(
+    searchParams.get('version')
+  );
+  const [viewingVersion, setViewingVersion] = useState<DraftVersionWithContent | null>(null);
+  const [isSavingVersion, setIsSavingVersion] = useState(false);
+  const [isPromotingVersion, setIsPromotingVersion] = useState(false);
+  
+  // Track original draft content when viewing a version
+  const originalDraftRef = useRef({ title: article.title, content: article.content || '' });
   const [messages, setMessages] = useState(article.brainstormMessages);
   const [suggestions, setSuggestions] = useState(article.suggestions);
   const [materials, setMaterials] = useState(article.materials);
@@ -225,6 +246,128 @@ export function EditorView({ article }: EditorViewProps) {
     }
     setSidebarWidth(getDefaultWidth(), { jump: true });
   }, [setSidebarWidth]);
+
+  // Load versions on mount and when article changes
+  useEffect(() => {
+    const config = getConfig();
+    if (!config) return;
+    
+    listVersions(config, article.id).then(setVersions);
+  }, [article.id]);
+
+  // Refresh versions on visibility change (to pick up bot commits)
+  useEffect(() => {
+    const config = getConfig();
+    if (!config) return;
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshVersions(config, article.id).then(setVersions);
+      }
+    };
+
+    const handleFocus = () => {
+      refreshVersions(config, article.id).then(setVersions);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [article.id]);
+
+  // Load version content when currentVersionId changes
+  useEffect(() => {
+    const config = getConfig();
+    if (!config) return;
+
+    if (!currentVersionId) {
+      // Switch back to current draft
+      setViewingVersion(null);
+      setTitle(originalDraftRef.current.title);
+      setContent(originalDraftRef.current.content);
+      return;
+    }
+
+    // Store current draft content before switching
+    if (!viewingVersion) {
+      originalDraftRef.current = { title, content };
+    }
+
+    getVersion(config, article.id, currentVersionId).then(version => {
+      if (version) {
+        setViewingVersion(version);
+        setTitle(version.title);
+        setContent(version.content);
+      }
+    });
+  }, [currentVersionId, article.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sync URL with currentVersionId
+  useEffect(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (currentVersionId) {
+      params.set('version', currentVersionId);
+    } else {
+      params.delete('version');
+    }
+    const newUrl = `${pathname}?${params.toString()}`;
+    if (newUrl !== `${pathname}?${searchParams.toString()}`) {
+      router.replace(newUrl, { scroll: false });
+    }
+  }, [currentVersionId, pathname, router, searchParams]);
+
+  // Handle saving a new version
+  const handleSaveVersion = useCallback(async (label: string) => {
+    const config = getConfig();
+    if (!config) return;
+
+    setIsSavingVersion(true);
+    try {
+      const saved = await saveVersion(config, article.id, {
+        label,
+        author: 'Ini',
+        title: originalDraftRef.current.title,
+        content: originalDraftRef.current.content,
+      });
+      if (saved) {
+        const updated = await listVersions(config, article.id, { bustCache: true });
+        setVersions(updated);
+      }
+    } finally {
+      setIsSavingVersion(false);
+    }
+  }, [article.id]);
+
+  // Handle promoting a version to current
+  const handlePromoteVersion = useCallback(async () => {
+    const config = getConfig();
+    if (!config || !currentVersionId || !viewingVersion) return;
+
+    setIsPromotingVersion(true);
+    try {
+      const result = await promoteVersion(config, article.id, currentVersionId, 'Ini');
+      if (result.success) {
+        // Update original draft ref with the promoted content
+        originalDraftRef.current = { title: viewingVersion.title, content: viewingVersion.content };
+        // Switch back to current draft view
+        setCurrentVersionId(null);
+        setViewingVersion(null);
+        // Refresh versions list
+        const updated = await listVersions(config, article.id, { bustCache: true });
+        setVersions(updated);
+      }
+    } finally {
+      setIsPromotingVersion(false);
+    }
+  }, [article.id, currentVersionId, viewingVersion]);
+
+  // Handle selecting a version
+  const handleSelectVersion = useCallback((versionId: string | null) => {
+    setCurrentVersionId(versionId);
+  }, []);
 
   useEffect(() => {
     const backup = getDraftBackup(article.id);
@@ -755,6 +898,17 @@ export function EditorView({ article }: EditorViewProps) {
                 </span>
               </div>
               <div className="flex items-center gap-2">
+                <VersionSwitcher
+                  articleId={article.id}
+                  versions={versions}
+                  currentVersionId={currentVersionId}
+                  viewingVersion={viewingVersion}
+                  onSaveVersion={handleSaveVersion}
+                  onSelectVersion={handleSelectVersion}
+                  onMakeCurrent={handlePromoteVersion}
+                  isSaving={isSavingVersion}
+                  isPromoting={isPromotingVersion}
+                />
                 <button
                   onClick={() => setShowSpread(true)}
                   className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs transition-colors"
@@ -767,10 +921,10 @@ export function EditorView({ article }: EditorViewProps) {
                   <BookOpen className="w-3.5 h-3.5" />
                   Read it back
                 </button>
-                {isSaving && (
+                {isSaving && !viewingVersion && (
                   <span className="text-xs flex-shrink-0" style={{ color: 'var(--kin-ink-soft)' }}>Saving…</span>
                 )}
-                {saveFailed && !isSaving && (
+                {saveFailed && !isSaving && !viewingVersion && (
                   <span className="flex items-center gap-2 text-xs flex-shrink-0">
                     <span style={{ color: 'var(--kin-ink-warn, #b45309)' }}>Save failed</span>
                     <button
@@ -823,24 +977,45 @@ export function EditorView({ article }: EditorViewProps) {
                 </div>
               </div>
             )}
+            {viewingVersion && (
+              <div className="kin-version-banner">
+                <div className="kin-version-banner__content">
+                  <span className="kin-version-banner__label">
+                    Viewing version: <strong>{viewingVersion.label}</strong>
+                  </span>
+                  <span className="kin-version-banner__meta">
+                    {viewingVersion.author} · {formatDate(viewingVersion.createdAt)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="kin-version-banner__back"
+                  onClick={() => handleSelectVersion(null)}
+                >
+                  Back to current
+                </button>
+              </div>
+            )}
             <div className="kin-editor-card">
               <div className="panel p-6 sm:p-8">
                 <textarea
                   rows={1}
                   value={title}
-                  onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+                  onChange={(e) => !viewingVersion && handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
                   placeholder="Title"
                   aria-label="Title"
                   className="kin-title w-full border-none bg-transparent mb-6"
+                  readOnly={!!viewingVersion}
                 />
 
                 <Editor
                   content={content}
-                  onChange={handleContentChange}
+                  onChange={viewingVersion ? () => {} : handleContentChange}
                   onSelectionChange={handleSelectionChange}
                   pinnedRange={askOpen && selection ? { from: selection.from, to: selection.to } : null}
                   articleId={article.id}
+                  editable={!viewingVersion}
                 />
               </div>
             </div>

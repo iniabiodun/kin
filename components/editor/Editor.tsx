@@ -36,6 +36,8 @@ interface EditorProps {
   pinnedRange?: { from: number; to: number } | null;
   /** Article ID for asset uploads. */
   articleId?: string;
+  /** Whether the editor is editable. Defaults to true. */
+  editable?: boolean;
 }
 
 const pinKey = new PluginKey('kinAskPin');
@@ -71,7 +73,7 @@ function isImageFile(file: File): boolean {
   return ALLOWED_IMAGE_TYPES.includes(file.type);
 }
 
-export function Editor({ content, onChange, onSelectionChange, pinnedRange = null, articleId }: EditorProps) {
+export function Editor({ content, onChange, onSelectionChange, pinnedRange = null, articleId, editable = true }: EditorProps) {
   const pinnedRef = useRef(pinnedRange);
   pinnedRef.current = pinnedRange;
   const editorContainerRef = useRef<HTMLDivElement>(null);
@@ -220,6 +222,7 @@ export function Editor({ content, onChange, onSelectionChange, pinnedRange = nul
         to,
       });
     },
+    editable,
     immediatelyRender: false,
   });
 
@@ -228,6 +231,12 @@ export function Editor({ content, onChange, onSelectionChange, pinnedRange = nul
       editor.commands.setContent(content, false);
     }
   }, [content, editor]);
+
+  useEffect(() => {
+    if (editor) {
+      editor.setEditable(editable);
+    }
+  }, [editor, editable]);
 
   useEffect(() => {
     if (!editor) return;

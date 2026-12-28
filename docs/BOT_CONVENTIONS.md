@@ -1,6 +1,6 @@
 # Bot Conventions for Kin
 
-This document describes how collaborating bots (Kin · Articles, Kit, Jig, etc.) can post content into Ini's articles stored in the `iniabiodun/kin-notes` private GitHub repository.
+This document describes how collaborating bots (Kin · Articles, Kit, Jig, Claude, etc.) can post content into Ini's articles stored in the `iniabiodun/kin-notes` private GitHub repository.
 
 ## Repository Structure
 
@@ -16,7 +16,10 @@ iniabiodun/kin-notes/
 │       └── <slug>.html          # Self-contained HTML prototypes
 └── .kin/
     └── <article-id>/
-        └── data.json            # Messages, suggestions, materials
+        ├── data.json            # Messages, suggestions, materials
+        └── versions/
+            ├── index.json       # Version metadata index
+            └── <version-id>.md  # Version content files
 ```
 
 ## Article Drafts
@@ -243,6 +246,160 @@ When reading and writing `data.json`, Kin preserves all fields it doesn't recogn
   "anotherBotField": { "nested": "data" }
 }
 ```
+
+## Draft Versions
+
+Bots can save new versions of an article **without touching the current draft file**. This allows Claude, Kit, or any other collaborator to propose alternate takes (e.g., "Part 1 v1") that Ini can review and optionally promote to become the current draft.
+
+### Version Storage Structure
+
+Versions are stored under `.kin/<article-id>/versions/`:
+
+```
+.kin/<article-id>/versions/
+├── index.json           # Metadata for all versions
+└── <version-id>.md      # Content file for each version
+```
+
+### index.json Schema
+
+The `index.json` file contains an array of version metadata:
+
+```json
+{
+  "versions": [
+    {
+      "id": "m5abc12-xyz789",
+      "label": "Part 1 v1",
+      "author": "Claude",
+      "createdAt": "2026-12-28T14:30:00.000Z",
+      "note": "Restructured intro to lead with the core insight"
+    },
+    {
+      "id": "m5def34-uvw456",
+      "label": "Alt ending",
+      "author": "Kit",
+      "createdAt": "2026-12-28T10:15:00.000Z"
+    }
+  ]
+}
+```
+
+**Version metadata fields:**
+- `id` — Unique version ID (required)
+- `label` — Human-readable name, e.g., "Part 1 v1", "Claude's rewrite" (required)
+- `author` — Bot or person who created the version, e.g., "Claude", "Ini", "Kit" (required)
+- `createdAt` — ISO 8601 timestamp (required)
+- `note` — Optional note explaining what changed
+
+### Version Content Files
+
+Each version is stored as a Markdown file with YAML frontmatter at `.kin/<article-id>/versions/<version-id>.md`:
+
+```markdown
+---
+id: "m5abc12-xyz789"
+label: "Part 1 v1"
+author: "Claude"
+title: "The Art of Letting Go"
+createdAt: "2026-12-28T14:30:00.000Z"
+note: "Restructured intro to lead with the core insight"
+---
+
+<p>The hardest lesson I learned this year...</p>
+
+<p>More content here as HTML...</p>
+```
+
+**Frontmatter fields:**
+- `id` — Must match the filename and index entry
+- `label` — Version name (same as in index.json)
+- `author` — Who created this version
+- `title` — Article title (may differ from current draft)
+- `createdAt` — ISO 8601 timestamp
+- `note` — Optional explanation
+
+The body is the full article content as HTML (same format as `drafts/<slug>-<id>.md`).
+
+### Example: Bot Adding a New Version
+
+Here's how a bot (e.g., Claude) can add a new draft version:
+
+```javascript
+const articleId = 'm4x8k2-a1b2c3';
+const versionId = generateId(); // e.g., 'm5abc12-xyz789'
+
+// 1. Read existing index (or create empty)
+let index = { versions: [] };
+const indexPath = `.kin/${articleId}/versions/index.json`;
+const indexResponse = await fetchFile(indexPath);
+if (indexResponse.ok) {
+  index = JSON.parse(await indexResponse.text());
+}
+
+// 2. Add new version metadata
+const versionMeta = {
+  id: versionId,
+  label: 'Part 1 v1',
+  author: 'Claude',
+  createdAt: new Date().toISOString(),
+  note: 'Restructured intro paragraph',
+};
+index.versions.push(versionMeta);
+
+// 3. Create version content file
+const versionContent = `---
+id: "${versionId}"
+label: "${versionMeta.label}"
+author: "${versionMeta.author}"
+title: "The Art of Letting Go"
+createdAt: "${versionMeta.createdAt}"
+note: "${versionMeta.note}"
+---
+
+<p>My restructured intro paragraph...</p>
+<p>Rest of the content...</p>
+`;
+
+// 4. Save both files (content first, then index)
+const contentPath = `.kin/${articleId}/versions/${versionId}.md`;
+await saveFile(contentPath, versionContent, `Add version: ${versionMeta.label} by ${versionMeta.author}`);
+await saveFile(indexPath, JSON.stringify(index, null, 2), 'Update versions index');
+```
+
+### Important Guidelines for Bots
+
+1. **Never touch `drafts/<slug>-<id>.md`** — The current draft file belongs to Ini. Only save to `.kin/<article-id>/versions/`.
+
+2. **Always use a descriptive label** — Make it clear what this version is, e.g., "Part 1 v1", "Restructured intro", "Claude's take on ending".
+
+3. **Always include your bot name as author** — Use `"Claude"`, `"Kit"`, `"Jig"`, etc.
+
+4. **Include a note when helpful** — Briefly explain what changed or why you created this version.
+
+5. **Handle SHA conflicts gracefully** — If you get HTTP 409, refetch and retry.
+
+6. **Save content file before index** — If the index save fails, at least the content is preserved.
+
+7. **Respect the existing format** — Use HTML for content (not raw Markdown), matching the draft file format.
+
+### How Ini Sees Versions
+
+In the Kin editor, Ini can:
+- See all versions in the version switcher dropdown
+- View any version (shows author and timestamp)
+- Switch back to the current draft
+- "Make current" to promote a version (auto-snapshots the current draft first, so nothing is lost)
+
+### Recognized Bot Authors
+
+When displaying versions, Kin recognizes these author names:
+- `Ini` — Ini herself
+- `Claude` — Claude assistant
+- `Kin` — Default writing companion
+- `Kit` — Design assistant
+- `Jig` — Prototyping assistant
+- Other names are displayed as-is
 
 ## ID Generation
 
