@@ -82,7 +82,8 @@ function toThread(m: BrainstormMessage): ThreadMessage {
       ? (isKin ? KIN : { name: authorName, assistant: true, avatar: <EllisOrb /> })
       : INI,
     createdAt: new Date(m.createdAt),
-    text: fromBot ? withKinSignoff(m.content) : m.content,
+    // Only add "— K." signoff for Kin messages, not other bots like Claude or Kit
+    text: fromBot && isKin ? withKinSignoff(m.content) : m.content,
     quote: m.quotedText,
   };
 }
