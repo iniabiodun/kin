@@ -140,7 +140,8 @@ export function CommentThread({
   // Assistant replies that are there from the start come in a beat after the comment above them
   const [firstIds] = useState(() => new Set(initial.filter((m) => m.author.assistant).map((m) => m.id)));
   // Kin change: messages present when the thread opens stay still; only messages that arrive later animate in
-  const [settledIds] = useState(() => new Set(initial.map((m) => m.id)));
+  const settledIdsRef = useRef(new Set(initial.map((m) => m.id)));
+  const [, forceUpdate] = useState(0);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState("");
   const [thinking, setThinking] = useState(false);
@@ -149,6 +150,64 @@ export function CommentThread({
   const morphRef = useSmoothHeight(listRef);
   const passageRef = useRef(passage);
   passageRef.current = passage;
+
+  // Track whether we've ever been populated to detect hydration from empty
+  const wasEmptyRef = useRef(initial.length === 0);
+
+  // Sync internal messages state when the `initial` prop changes (e.g. async hydration)
+  useEffect(() => {
+    if (initial.length === 0) return;
+
+    setMessages((prev) => {
+      const incomingIds = new Set(initial.map((m) => m.id));
+      const wasEmpty = wasEmptyRef.current;
+
+      // Filter local messages: keep streaming replies and optimistic sends not yet in incoming
+      const localToKeep = prev.filter((m) => {
+        // Always keep the streaming reply if present
+        if (m.id === STREAM_ID) return true;
+        // Keep local optimistic messages (m-...) not yet in incoming
+        if (m.id.startsWith("m-") && !incomingIds.has(m.id)) {
+          // But check for duplicates by text/author similarity around the same time
+          const isDuplicate = initial.some(
+            (inc) =>
+              inc.text === m.text &&
+              inc.author.name === m.author.name &&
+              Math.abs(+inc.createdAt - +m.createdAt) < 60_000,
+          );
+          return !isDuplicate;
+        }
+        // Don't keep anything else that's already in incoming
+        return false;
+      });
+
+      // Merge incoming with local-to-keep
+      const merged = [...initial, ...localToKeep];
+      merged.sort((a, b) => +a.createdAt - +b.createdAt);
+
+      // If hydrating from empty to populated, mark all incoming as settled (no stagger animation)
+      if (wasEmpty) {
+        for (const m of initial) {
+          settledIdsRef.current.add(m.id);
+        }
+        wasEmptyRef.current = false;
+        forceUpdate((n) => n + 1);
+      }
+
+      return merged;
+    });
+
+    // Scroll to bottom instantly when hydrating
+    if (wasEmptyRef.current === false && listRef.current) {
+      // Use requestAnimationFrame to ensure DOM has updated
+      requestAnimationFrame(() => {
+        listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "instant" });
+      });
+    }
+  }, [initial]);
+
+  // For backward compatibility, expose settledIds as a set for rendering
+  const settledIds = settledIdsRef.current;
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
