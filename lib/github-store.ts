@@ -1307,3 +1307,528 @@ export function saveSettings(settings: Settings): void {
 }
 
 export { DEFAULT_VOICE_GUIDE };
+
+// ==========================================================================
+// Draft Versions
+// ==========================================================================
+
+export interface DraftVersion {
+  id: string;
+  label: string;
+  author: string;
+  createdAt: Date;
+  note?: string;
+}
+
+export interface DraftVersionWithContent extends DraftVersion {
+  title: string;
+  content: string;
+}
+
+interface VersionsIndex {
+  versions: Array<{
+    id: string;
+    label: string;
+    author: string;
+    createdAt: string;
+    note?: string;
+  }>;
+}
+
+const VERSIONS_SESSION_CACHE_KEY = 'kin-versions-session-cache';
+const VERSIONS_CACHE_TTL_MS = 60 * 1000; // 1 minute
+
+interface VersionsSessionCache {
+  [articleId: string]: {
+    versions: DraftVersion[];
+    expiresAt: number;
+  };
+}
+
+function getVersionsSessionCache(): VersionsSessionCache {
+  if (typeof window === 'undefined') return {};
+  const stored = sessionStorage.getItem(VERSIONS_SESSION_CACHE_KEY);
+  if (!stored) return {};
+  try {
+    return JSON.parse(stored);
+  } catch {
+    return {};
+  }
+}
+
+function setVersionsSessionCache(cache: VersionsSessionCache): void {
+  sessionStorage.setItem(VERSIONS_SESSION_CACHE_KEY, JSON.stringify(cache));
+}
+
+function cacheVersions(articleId: string, versions: DraftVersion[]): void {
+  const cache = getVersionsSessionCache();
+  cache[articleId] = {
+    versions,
+    expiresAt: Date.now() + VERSIONS_CACHE_TTL_MS,
+  };
+  setVersionsSessionCache(cache);
+}
+
+function getCachedVersions(articleId: string): DraftVersion[] | null {
+  const cache = getVersionsSessionCache();
+  const entry = cache[articleId];
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    delete cache[articleId];
+    setVersionsSessionCache(cache);
+    return null;
+  }
+  return entry.versions.map(v => ({
+    ...v,
+    createdAt: new Date(v.createdAt),
+  }));
+}
+
+function invalidateVersionsCache(articleId: string): void {
+  const cache = getVersionsSessionCache();
+  delete cache[articleId];
+  setVersionsSessionCache(cache);
+}
+
+/**
+ * List all saved versions for an article.
+ * Returns versions sorted by createdAt descending (newest first).
+ */
+export async function listVersions(
+  config: KinConfig,
+  articleId: string,
+  options?: { bustCache?: boolean }
+): Promise<DraftVersion[]> {
+  const bustCache = options?.bustCache ?? false;
+  
+  if (!bustCache) {
+    const cached = getCachedVersions(articleId);
+    if (cached) return cached;
+  }
+
+  const indexPath = `.kin/${articleId}/versions/index.json`;
+
+  try {
+    const response = await githubFetch(config, indexPath, { bustCache });
+
+    if (response.status === 404) {
+      cacheVersions(articleId, []);
+      return [];
+    }
+
+    if (!response.ok) {
+      console.error('Failed to list versions:', response.status);
+      return [];
+    }
+
+    const fileData = await response.json();
+    updateSha(indexPath, fileData.sha);
+    const content = decodeBase64Content(fileData.content);
+    const data: VersionsIndex = JSON.parse(content);
+
+    const versions: DraftVersion[] = (data.versions || []).map(v => ({
+      id: v.id,
+      label: v.label,
+      author: v.author,
+      createdAt: new Date(v.createdAt),
+      note: v.note,
+    }));
+
+    versions.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    cacheVersions(articleId, versions);
+    return versions;
+  } catch (error) {
+    console.error('Failed to list versions:', error);
+    return [];
+  }
+}
+
+/**
+ * Get a specific version's full content.
+ */
+export async function getVersion(
+  config: KinConfig,
+  articleId: string,
+  versionId: string
+): Promise<DraftVersionWithContent | null> {
+  const contentPath = `.kin/${articleId}/versions/${versionId}.md`;
+
+  try {
+    const response = await githubFetch(config, contentPath, { bustCache: true });
+
+    if (response.status === 404) {
+      return null;
+    }
+
+    if (!response.ok) {
+      console.error('Failed to get version:', response.status);
+      return null;
+    }
+
+    const fileData = await response.json();
+    updateSha(contentPath, fileData.sha);
+    const markdown = decodeBase64Content(fileData.content);
+
+    const parsed = parseVersionMarkdown(markdown);
+    if (!parsed) return null;
+
+    return parsed;
+  } catch (error) {
+    console.error('Failed to get version:', error);
+    return null;
+  }
+}
+
+function parseVersionMarkdown(content: string): DraftVersionWithContent | null {
+  const normalizedContent = content.replace(/\r\n/g, '\n');
+  const frontmatterMatch = normalizedContent.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  if (!frontmatterMatch) return null;
+
+  const [, yaml, body] = frontmatterMatch;
+  const meta: Record<string, string> = {};
+
+  yaml.split('\n').forEach(line => {
+    const match = line.match(/^(\w+):\s*"((?:[^"\\]|\\.)*)"\s*$|^(\w+):\s*([^"]\S*)\s*$/);
+    if (match) {
+      if (match[1] && match[2] !== undefined) {
+        meta[match[1]] = match[2].replace(/\\"/g, '"');
+      } else if (match[3] && match[4]) {
+        meta[match[3]] = match[4];
+      }
+    }
+  });
+
+  return {
+    id: meta.id || '',
+    label: meta.label || '',
+    author: meta.author || 'Unknown',
+    title: meta.title || 'Untitled',
+    createdAt: meta.createdAt ? new Date(meta.createdAt) : new Date(),
+    note: meta.note,
+    content: body.trim(),
+  };
+}
+
+function versionToMarkdown(version: DraftVersionWithContent): string {
+  const frontmatterLines = [
+    '---',
+    `id: "${version.id}"`,
+    `label: "${version.label.replace(/"/g, '\\"')}"`,
+    `author: "${version.author.replace(/"/g, '\\"')}"`,
+    `title: "${version.title.replace(/"/g, '\\"')}"`,
+    `createdAt: "${version.createdAt.toISOString()}"`,
+    version.note ? `note: "${version.note.replace(/"/g, '\\"')}"` : null,
+    '---',
+  ].filter((line): line is string => line !== null);
+
+  return frontmatterLines.join('\n') + '\n\n' + version.content;
+}
+
+/**
+ * Save a new version of an article.
+ * Does NOT touch the current draft file.
+ */
+export async function saveVersion(
+  config: KinConfig,
+  articleId: string,
+  data: {
+    label: string;
+    author: string;
+    title: string;
+    content: string;
+    note?: string;
+  }
+): Promise<DraftVersion | null> {
+  const versionId = generateId();
+  const now = new Date();
+
+  const version: DraftVersionWithContent = {
+    id: versionId,
+    label: data.label,
+    author: data.author,
+    title: data.title,
+    content: data.content,
+    createdAt: now,
+    note: data.note,
+  };
+
+  const indexPath = `.kin/${articleId}/versions/index.json`;
+  const contentPath = `.kin/${articleId}/versions/${versionId}.md`;
+
+  try {
+    // First, get existing index (or create new one)
+    let existingIndex: VersionsIndex = { versions: [] };
+    let indexSha: string | undefined;
+
+    const indexResponse = await githubFetch(config, indexPath, { bustCache: true });
+    if (indexResponse.ok) {
+      const indexData = await indexResponse.json();
+      indexSha = indexData.sha;
+      existingIndex = JSON.parse(decodeBase64Content(indexData.content));
+    }
+
+    // Add new version to index
+    existingIndex.versions.push({
+      id: version.id,
+      label: version.label,
+      author: version.author,
+      createdAt: version.createdAt.toISOString(),
+      note: version.note,
+    });
+
+    // Save the content file first
+    const contentMarkdown = versionToMarkdown(version);
+    const contentResponse = await githubFetch(config, contentPath, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Add version: ${version.label} by ${version.author}`,
+        content: btoa(unescape(encodeURIComponent(contentMarkdown))),
+      }),
+    });
+
+    if (!contentResponse.ok) {
+      console.error('Failed to save version content:', await contentResponse.json());
+      return null;
+    }
+
+    const contentResult = await contentResponse.json();
+    updateSha(contentPath, contentResult.content.sha);
+
+    // Now save the updated index
+    const indexContent = JSON.stringify(existingIndex, null, 2);
+    const indexSaveResponse = await githubFetch(config, indexPath, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Update versions index for article`,
+        content: btoa(unescape(encodeURIComponent(indexContent))),
+        ...(indexSha ? { sha: indexSha } : {}),
+      }),
+    });
+
+    if (!indexSaveResponse.ok) {
+      console.error('Failed to save versions index:', await indexSaveResponse.json());
+      // Content was saved but index failed - still return the version
+    } else {
+      const indexResult = await indexSaveResponse.json();
+      updateSha(indexPath, indexResult.content.sha);
+    }
+
+    invalidateVersionsCache(articleId);
+
+    return {
+      id: version.id,
+      label: version.label,
+      author: version.author,
+      createdAt: version.createdAt,
+      note: version.note,
+    };
+  } catch (error) {
+    console.error('Failed to save version:', error);
+    return null;
+  }
+}
+
+const MAX_VERSION_UPDATE_RETRIES = 3;
+
+/**
+ * Update an existing version's content.
+ * Used when editing a version directly in the editor.
+ */
+export async function updateVersion(
+  config: KinConfig,
+  articleId: string,
+  versionId: string,
+  updates: { title?: string; content?: string },
+  retryCount = 0
+): Promise<DraftVersionWithContent | null> {
+  const contentPath = `.kin/${articleId}/versions/${versionId}.md`;
+
+  try {
+    // Get existing version
+    const response = await githubFetch(config, contentPath, { bustCache: retryCount > 0 });
+    if (!response.ok) {
+      console.error('Failed to get version for update:', response.status);
+      return null;
+    }
+
+    const fileData = await response.json();
+    const existingMarkdown = decodeBase64Content(fileData.content);
+    const existing = parseVersionMarkdown(existingMarkdown);
+    if (!existing) {
+      console.error('Failed to parse existing version');
+      return null;
+    }
+
+    // Apply updates
+    const updated: DraftVersionWithContent = {
+      ...existing,
+      title: updates.title !== undefined ? updates.title : existing.title,
+      content: updates.content !== undefined ? updates.content : existing.content,
+    };
+
+    // Save updated content
+    const newMarkdown = versionToMarkdown(updated);
+    const updateResponse = await githubFetch(config, contentPath, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Update version: ${updated.label}`,
+        content: btoa(unescape(encodeURIComponent(newMarkdown))),
+        sha: fileData.sha,
+      }),
+    });
+
+    if (updateResponse.status === 409) {
+      if (retryCount >= MAX_VERSION_UPDATE_RETRIES - 1) {
+        console.error(`SHA conflict persisted after ${MAX_VERSION_UPDATE_RETRIES} retries`);
+        return null;
+      }
+      console.log(`SHA conflict, retrying (attempt ${retryCount + 2}/${MAX_VERSION_UPDATE_RETRIES})...`);
+      await new Promise(r => setTimeout(r, 100 * (retryCount + 1)));
+      return updateVersion(config, articleId, versionId, updates, retryCount + 1);
+    }
+
+    if (!updateResponse.ok) {
+      console.error('Failed to update version:', await updateResponse.json());
+      return null;
+    }
+
+    const result = await updateResponse.json();
+    updateSha(contentPath, result.content.sha);
+
+    return updated;
+  } catch (error) {
+    console.error('Failed to update version:', error);
+    return null;
+  }
+}
+
+/**
+ * Promote a saved version to become the current draft.
+ * Automatically snapshots the current draft as a version first so nothing is lost.
+ */
+export async function promoteVersion(
+  config: KinConfig,
+  articleId: string,
+  versionId: string,
+  promotedBy: string = 'Ini'
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    // 1. Get the current draft
+    const currentDraft = await getDraft(config, articleId);
+    if (!currentDraft) {
+      return { success: false, error: 'Current draft not found' };
+    }
+
+    // 2. Get the version to promote
+    const versionToPromote = await getVersion(config, articleId, versionId);
+    if (!versionToPromote) {
+      return { success: false, error: 'Version not found' };
+    }
+
+    // 3. Auto-snapshot the current draft as a version (so nothing is lost)
+    const snapshotLabel = `Before promoting "${versionToPromote.label}"`;
+    const snapshot = await saveVersion(config, articleId, {
+      label: snapshotLabel,
+      author: 'Kin',
+      title: currentDraft.title,
+      content: currentDraft.content,
+      note: `Auto-saved before ${promotedBy} promoted version "${versionToPromote.label}"`,
+    });
+
+    if (!snapshot) {
+      return { success: false, error: 'Failed to auto-snapshot current draft' };
+    }
+
+    // 4. Update the current draft with the version's content
+    const updated = await updateDraft(config, articleId, {
+      title: versionToPromote.title,
+      content: versionToPromote.content,
+    });
+
+    if (!updated) {
+      return { success: false, error: 'Failed to update draft' };
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error('Failed to promote version:', error);
+    return { success: false, error: 'Unexpected error' };
+  }
+}
+
+/**
+ * Delete a saved version.
+ */
+export async function deleteVersion(
+  config: KinConfig,
+  articleId: string,
+  versionId: string
+): Promise<boolean> {
+  const indexPath = `.kin/${articleId}/versions/index.json`;
+  const contentPath = `.kin/${articleId}/versions/${versionId}.md`;
+
+  try {
+    // Get current index
+    const indexResponse = await githubFetch(config, indexPath, { bustCache: true });
+    if (!indexResponse.ok) return false;
+
+    const indexData = await indexResponse.json();
+    const indexSha = indexData.sha;
+    const existingIndex: VersionsIndex = JSON.parse(decodeBase64Content(indexData.content));
+
+    // Remove version from index
+    existingIndex.versions = existingIndex.versions.filter(v => v.id !== versionId);
+
+    // Delete the content file
+    const contentResponse = await githubFetch(config, contentPath, { bustCache: true });
+    if (contentResponse.ok) {
+      const contentData = await contentResponse.json();
+      await githubFetch(config, contentPath, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: `Delete version ${versionId}`,
+          sha: contentData.sha,
+        }),
+      });
+      removeSha(contentPath);
+    }
+
+    // Update the index
+    const indexContent = JSON.stringify(existingIndex, null, 2);
+    const indexSaveResponse = await githubFetch(config, indexPath, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `Remove version from index`,
+        content: btoa(unescape(encodeURIComponent(indexContent))),
+        sha: indexSha,
+      }),
+    });
+
+    if (indexSaveResponse.ok) {
+      const indexResult = await indexSaveResponse.json();
+      updateSha(indexPath, indexResult.content.sha);
+    }
+
+    invalidateVersionsCache(articleId);
+    return true;
+  } catch (error) {
+    console.error('Failed to delete version:', error);
+    return false;
+  }
+}
+
+/**
+ * Refresh versions list from network with cache-busting.
+ * Call this on visibility change or focus to pick up versions committed by bots.
+ */
+export async function refreshVersions(
+  config: KinConfig,
+  articleId: string
+): Promise<DraftVersion[]> {
+  return listVersions(config, articleId, { bustCache: true });
+}

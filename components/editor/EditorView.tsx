@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { slideNavigate } from '@/components/PageSlide';
 import Link from 'next/link';
 import { 
@@ -13,6 +13,7 @@ import { EllisSidebar, type EllisResult, type EllisTab, type SendMessageOptions 
 import { AskKinFloat } from './AskKinFloat';
 import { MaterialsPanel } from './MaterialsPanel';
 import { VariantSwitcher } from './VariantSwitcher';
+import { VersionSwitcher } from './VersionSwitcher';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SubtleNumber } from '@/components/ui/SubtleNumber';
 import { ReadItBack } from './ReadItBack';
@@ -28,11 +29,17 @@ import {
   getDraftBackup,
   clearDraftBackup,
   hasUnsavedBackup,
+  listVersions,
+  getVersion,
+  saveVersion,
+  updateVersion,
+  refreshVersions,
   type Draft,
   type BrainstormMessage,
   type Suggestion,
   type Material,
   type DraftBackup,
+  type DraftVersion,
 } from '@/lib/github-store';
 import { streamKin, cues } from '@/lib/browser-llm';
 import { askKinCues } from '@/lib/sounds';
@@ -83,10 +90,21 @@ function useReducedMotion(): boolean {
 export function EditorView({ article }: EditorViewProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { value: structure, setVariant: setStructure } = useStructureVariant();
   const [title, setTitle] = useState(article.title);
   const [content, setContent] = useState(article.content || '');
   const [status, setStatus] = useState(article.status);
+  
+  // Version state
+  const [versions, setVersions] = useState<DraftVersion[]>([]);
+  const [currentVersionId, setCurrentVersionId] = useState<string | null>(
+    searchParams.get('version')
+  );
+  const [isSavingVersion, setIsSavingVersion] = useState(false);
+  
+  // Track original draft content for switching back
+  const originalDraftRef = useRef({ title: article.title, content: article.content || '' });
   const [messages, setMessages] = useState(article.brainstormMessages);
   const [suggestions, setSuggestions] = useState(article.suggestions);
   const [materials, setMaterials] = useState(article.materials);
@@ -226,6 +244,108 @@ export function EditorView({ article }: EditorViewProps) {
     setSidebarWidth(getDefaultWidth(), { jump: true });
   }, [setSidebarWidth]);
 
+  // Load versions on mount and when article changes
+  useEffect(() => {
+    const config = getConfig();
+    if (!config) return;
+    
+    listVersions(config, article.id).then(setVersions);
+  }, [article.id]);
+
+  // Refresh versions on visibility change (to pick up bot commits)
+  useEffect(() => {
+    const config = getConfig();
+    if (!config) return;
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshVersions(config, article.id).then(setVersions);
+      }
+    };
+
+    const handleFocus = () => {
+      refreshVersions(config, article.id).then(setVersions);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [article.id]);
+
+  // Load version content when currentVersionId changes
+  useEffect(() => {
+    const config = getConfig();
+    if (!config) return;
+
+    if (!currentVersionId) {
+      // Switch back to current draft
+      setTitle(originalDraftRef.current.title);
+      setContent(originalDraftRef.current.content);
+      return;
+    }
+
+    // Store current draft content before switching (only if switching from current)
+    if (!currentVersionId) {
+      originalDraftRef.current = { title, content };
+    }
+
+    getVersion(config, article.id, currentVersionId).then(version => {
+      if (version) {
+        setTitle(version.title);
+        setContent(version.content);
+      }
+    });
+  }, [currentVersionId, article.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sync URL with currentVersionId
+  useEffect(() => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (currentVersionId) {
+      params.set('version', currentVersionId);
+    } else {
+      params.delete('version');
+    }
+    const newUrl = `${pathname}?${params.toString()}`;
+    if (newUrl !== `${pathname}?${searchParams.toString()}`) {
+      router.replace(newUrl, { scroll: false });
+    }
+  }, [currentVersionId, pathname, router, searchParams]);
+
+  // Handle saving a new version (snapshot of current editor content)
+  const handleSaveVersion = useCallback(async (label: string) => {
+    const config = getConfig();
+    if (!config) return;
+
+    setIsSavingVersion(true);
+    try {
+      const saved = await saveVersion(config, article.id, {
+        label,
+        author: 'Ini',
+        title,
+        content,
+      });
+      if (saved) {
+        const updated = await listVersions(config, article.id, { bustCache: true });
+        setVersions(updated);
+      }
+    } finally {
+      setIsSavingVersion(false);
+    }
+  }, [article.id, title, content]);
+
+  // Handle selecting a version
+  const handleSelectVersion = useCallback((versionId: string | null) => {
+    // Store current content before switching
+    if (!currentVersionId) {
+      // Switching away from Current - store it
+      originalDraftRef.current = { title, content };
+    }
+    setCurrentVersionId(versionId);
+  }, [currentVersionId, title, content]);
+
   useEffect(() => {
     const backup = getDraftBackup(article.id);
     if (backup && (backup.content !== article.content || backup.title !== article.title)) {
@@ -356,6 +476,20 @@ export function EditorView({ article }: EditorViewProps) {
     setIsSaving(true);
     setSaveFailed(false);
     try {
+      // If viewing a version, save to version file instead
+      if (currentVersionId) {
+        const result = await updateVersion(config, article.id, currentVersionId, {
+          title: updates.title,
+          content: updates.content,
+        });
+        if (result === null) {
+          setSaveFailed(true);
+          return false;
+        }
+        return true;
+      }
+      
+      // Otherwise save to current draft
       const result = await updateDraft(config, article.id, updates);
       if (result === null) {
         setSaveFailed(true);
@@ -370,30 +504,34 @@ export function EditorView({ article }: EditorViewProps) {
     } finally {
       setIsSaving(false);
     }
-  }, [article.id]);
+  }, [article.id, currentVersionId]);
 
   const handleContentChange = useCallback((newContent: string) => {
     setContent(newContent);
-    scheduleBackup();
+    if (!currentVersionId) {
+      scheduleBackup();
+    }
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
     saveTimeoutRef.current = setTimeout(() => {
       saveArticle({ content: newContent });
     }, 1000);
-  }, [saveArticle, scheduleBackup]);
+  }, [saveArticle, scheduleBackup, currentVersionId]);
 
-  const handleTitleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleTitleChange = useCallback((e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const newTitle = e.target.value;
     setTitle(newTitle);
-    scheduleBackup();
+    if (!currentVersionId) {
+      scheduleBackup();
+    }
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
     }
     saveTimeoutRef.current = setTimeout(() => {
       saveArticle({ title: newTitle });
     }, 500);
-  }, [saveArticle, scheduleBackup]);
+  }, [saveArticle, scheduleBackup, currentVersionId]);
 
   const handleStatusChange = useCallback((newStatus: string) => {
     setStatus(newStatus as Draft['status']);
@@ -825,10 +963,19 @@ export function EditorView({ article }: EditorViewProps) {
             )}
             <div className="kin-editor-card">
               <div className="panel p-6 sm:p-8">
+                <div className="mb-5">
+                  <VersionSwitcher
+                    versions={versions}
+                    currentVersionId={currentVersionId}
+                    onSaveVersion={handleSaveVersion}
+                    onSelectVersion={handleSelectVersion}
+                    isSaving={isSavingVersion}
+                  />
+                </div>
                 <textarea
                   rows={1}
                   value={title}
-                  onChange={(e) => handleTitleChange(e as unknown as React.ChangeEvent<HTMLInputElement>)}
+                  onChange={handleTitleChange}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
                   placeholder="Title"
                   aria-label="Title"
